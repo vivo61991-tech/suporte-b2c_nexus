@@ -1,0 +1,48 @@
+# Suporte B2C Nexus (PWA)
+
+Painel dos acionamentos do Suporte B2C Nexus por **Dia**, **Semana** e **Mês**, no mesmo modelo do PWA Dependência de Campo. Os dados vêm da view materializada `VM_ANALYT_NEXUS_CENTRAL` (IPTBM), pelo SELECT `select_pwa_suporte_nexus_dia_mes.sql`.
+
+Endereço (depois de ligar o GitHub Pages em *Settings › Pages › main / root*): https://vivo61991-tech.github.io/suporte-b2c_nexus/
+
+## Atualizar os dados
+1. Rode o `select_pwa_suporte_nexus_dia_mes.sql` no SQL Developer e exporte em **TXT separado por tabulação**, com o cabeçalho na 1ª linha.
+2. Dê ao arquivo o nome `data.txt` e compacte só ele como `data.zip` (o arquivo solto dentro do zip, sem pasta).
+3. Substitua o `data.zip` no repositório.
+
+Quem abrir o app recebe os dados novos. Se o arquivo tiver erro, o app **não usa o arquivo** e continua mostrando os últimos dados válidos, guardados no aparelho (que também servem para abrir sem internet).
+
+A data pode vir como dia/mês/ano ou mês/dia/ano: o app descobre sozinho (nas linhas de MES o dia é sempre 1).
+
+## Colunas
+- **Obrigatórias:** `PERIODO` (DATA ou MES), `DATA`, `QUANTIDADE_DIAS`, `DEFEITO`, `PROBLEMA`, `SOLUCAO`, `FUNCIONALIDADE`, `FUNCIONALIDADE_MAGIC`, `TIPO`, `RESOLUCAO`, `QTD_ATENDIMENTOS`.
+- **Filtros:** `CO`, `REDE`, `PRODUTO`, `TIPO_OS`.
+- Valores escritos de jeitos diferentes viram um só (ex.: `DEFEITO` e `Defeito`). Vazio, `null` e `NONE` aparecem como **Não identificado**.
+
+## Indicadores
+| Indicador | Conta | Melhor quando |
+|---|---|---|
+| Acionamentos | soma de `QTD_ATENDIMENTOS`, separada em Devido, Indevido, Improdutivo e Indefinido (`TIPO`) | — |
+| % Indevido | indevidos ÷ (devidos + indevidos). Improdutivo e indefinido ficam fora | menor |
+| Resolutividade | `RESOLUCAO` = Resolvido ÷ total de acionamentos | maior |
+| Usabilidade do MagicTool | `FUNCIONALIDADE_MAGIC` = Sim ÷ acionamentos **elegíveis** (fluxos com funcionalidade; Sem Funcionalidade fica fora) | maior |
+| Desvio de fluxo | participação do fluxo Defeito › Problema › Solução no total do período, comparada com a mediana dos demais períodos | — |
+
+**Situação (cores):** compara com a mediana dos demais períodos do mesmo tipo (sem o próprio e sem os parciais). Até 10% pior que a mediana = **Em atenção**; mais que isso = **Crítico**.
+
+**Desvios:** um fluxo aparece quando a participação fica mais de 20% acima (subiu) ou abaixo (caiu) da mediana e tem pelo menos 20 acionamentos. Os limites ficam no início do `app.js` (`ATENCAO`, `DESVIO`, `POUCO`).
+
+**Períodos parciais** (semana com menos de 7 dias, mês em andamento) aparecem hachurados; a variação de volume usa a média por dia.
+
+## Conferências do arquivo
+- **Recusa o arquivo:** coluna obrigatória faltando, data inválida, quantidade não inteira, MES fora do dia 1, QUANTIDADE_DIAS incoerente.
+- **Só avisa:** dia faltando, soma dos dias diferente da linha do mês (quando o mês inteiro está na visão por dia), dia em que o log do MagicTool parece não ter sido carregado (muitos elegíveis e quase nenhum uso).
+
+## Páginas
+- **Painel:** acionamentos (devido, indevido, improdutivo, indefinido), % indevido, resolutividade, comparação por grupo (CO, Produto, Rede, Tipo de OS) e tabela dos períodos.
+- **MagicTool:** usabilidade nos fluxos elegíveis, como o técnico usou a ferramenta, quem define o acionamento (regra do MagicTool × atendente nos fluxos Sem Funcionalidade) e usabilidade por funcionalidade.
+- **Fluxos:** desvios (fluxos que subiram ou caíram) e a árvore Defeito › Problema › Solução com participação, mediana, resolutividade e % indevido; toque num fluxo para ver a evolução.
+
+O período, a data e os filtros valem para as três páginas.
+
+## Arquivos
+`index.html`, `app.css`, `app.js`, `sw.js` (funciona sem internet), `manifest.webmanifest`, ícones, `og-image.png` (prévia ao compartilhar o link), `html2canvas.min.js` (imagem do botão compartilhar), `data.zip` (dados), `select_pwa_suporte_nexus_dia_mes.sql` (SELECT), `ALTERACOES.md` (histórico de versões).

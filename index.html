@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#52227a">
+<meta name="color-scheme" content="light">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Suporte B2C Nexus</title>
+<meta name="description" content="Acionamentos do Suporte B2C Nexus: devido, indevido, improdutivo e indefinido, resolutividade, uso do MagicTool e fluxos de atendimento por dia, semana e mês.">
+<!-- prévia ao compartilhar o link (redes sociais e mensageiros) -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Suporte B2C Nexus">
+<meta property="og:title" content="Suporte B2C Nexus">
+<meta property="og:description" content="Acionamentos, resolutividade, uso do MagicTool e fluxos de atendimento por dia, semana e mês.">
+<meta property="og:url" content="https://vivo61991-tech.github.io/suporte-b2c_nexus/">
+<meta property="og:image" content="https://vivo61991-tech.github.io/suporte-b2c_nexus/og-image.png?v=1">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Suporte B2C Nexus: painel de acionamentos">
+<meta property="og:locale" content="pt_BR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Suporte B2C Nexus">
+<meta name="twitter:description" content="Acionamentos, resolutividade, uso do MagicTool e fluxos de atendimento por dia, semana e mês.">
+<meta name="twitter:image" content="https://vivo61991-tech.github.io/suporte-b2c_nexus/og-image.png?v=1">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png?v=1">
+<link rel="apple-touch-icon" href="icon-192.png?v=1">
+<link rel="stylesheet" href="app.css?v=1.0.0">
+</head>
+<body class="pg-painel">
+<header><div class="wrap"><div class="hrow">
+  <h1>Suporte B2C Nexus</h1>
+  <button class="ib" id="bLimpar" aria-label="Limpar filtros: voltar para a data mais recente e tirar os filtros" title="Limpar filtros" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h14l-5.5 6.5V17l-3 2v-8.5z"/><path d="M16 14l5 5M21 14l-5 5"/></svg></button>
+</div></div></header>
+<div class="sub"><div class="wrap"><div class="seg" id="segPer"><button data-per="DIA">Dia</button><button data-per="SEMANA">Semana</button><button data-per="MES">Mês</button></div></div></div>
+<main class="wrap" id="main"><div class="card vazio">Carregando os dados…</div></main>
+<nav class="bnav" id="nav" aria-label="Páginas"><div class="wrap">
+  <button data-pg="painel" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect class="ch" x="3" y="11" width="4.5" height="9" rx="1.2"/><rect class="ch" x="9.75" y="4" width="4.5" height="16" rx="1.2"/><rect class="ch" x="16.5" y="13" width="4.5" height="7" rx="1.2"/></svg><span>Painel</span></button>
+  <button data-pg="magic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20L14.5 9.5"/><rect class="ch" x="13.2" y="5.3" width="5.5" height="5.5" rx="1" transform="rotate(45 15.95 8.05)"/><path d="M19 2.5v3M17.5 4h3M5 4.5v2.5M3.75 5.75h2.5M20 15v2.5M18.75 16.25h2.5"/></svg><span>MagicTool</span></button>
+  <button data-pg="fluxos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect class="ch" x="2.5" y="9" width="6" height="6" rx="1.5"/><rect class="ch" x="15.5" y="3" width="6" height="6" rx="1.5"/><rect class="ch" x="15.5" y="15" width="6" height="6" rx="1.5"/><path d="M8.5 12h3.5M12 6v12M12 6h3.5M12 18h3.5"/></svg><span>Fluxos</span></button>
+</div></nav>
+<button class="fab" id="fabShare" aria-label="Compartilhar a imagem da página" title="Compartilhar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="M8.3 10.8l7.4-4.4M8.3 13.2l7.4 4.4"/></svg></button>
+<div class="toast" id="toast"></div>
+<script>
+/* Proteção: se o app não iniciar (versão antiga guardada, erro, arquivo faltando), mostra como recarregar em vez de ficar parado em "Carregando…" */
+(function () {
+  function aviso(msg) {
+    if (window.SNexus) return;
+    var m = document.getElementById('main'); if (!m || m.getAttribute('data-aviso')) return;
+    m.setAttribute('data-aviso', '1');
+    m.innerHTML = '<div class="card vazio"><p><b>O app não iniciou.</b></p><p class="hint">' + msg + '</p><button class="btn" id="bRecarregar">Recarregar o app</button></div>';
+    document.getElementById('bRecarregar').onclick = function () {
+      var fim = function () { location.replace(location.pathname + '?r=' + Date.now()); };
+      var ps = [];
+      if ('serviceWorker' in navigator) ps.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }));
+      if (window.caches) ps.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }));
+      Promise.all(ps).then(fim, fim);
+    };
+  }
+  window.addEventListener('error', function (e) { if (!window.SNexus) setTimeout(function () { aviso('Erro ao abrir: ' + (e.message || 'arquivo do app não carregou') + '. Normalmente é uma versão antiga guardada no aparelho.'); }, 300); }, true);
+  setTimeout(function () { aviso('Demorou demais para abrir. Normalmente é uma versão antiga do app guardada no aparelho.'); }, 30000);
+})();
+</script>
+<script src="app.js?v=1.0.0"></script>
+</body></html>
