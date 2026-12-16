@@ -2,6 +2,9 @@
 
 Lista acumulada de todas as versões, da mais nova para a mais antiga.
 
+## 1.2.3 — Não identificado sempre por último
+- Em todas as listas, **Não identificado** fica sempre por último, mesmo quando o número dele é maior: Por grupo, opções dos filtros, Por funcionalidade e árvore de Fluxos. No quadro Por fluxo ele vai para dentro de **Outros** (e é o último ao abrir), porque o Outros continua sendo a última linha.
+
 ## 1.2.2 — botão voltar do celular
 - O **voltar** do celular não fecha mais o app de uma vez (pedido: muitas vezes só se quer fechar o que está aberto). Agora ele, nesta ordem: fecha a janela aberta (calendário, evolução do fluxo, imagem de compartilhar), fecha a lista de opções de um filtro, volta para o Painel e, só no último caso, **pergunta se deseja sair** (Ficar / Sair).
 

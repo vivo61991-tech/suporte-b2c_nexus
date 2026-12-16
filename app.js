@@ -2,7 +2,7 @@
    Dados: data.zip (data.txt do SELECT select_pwa_suporte_nexus_dia_mes.sql, separado por tabulação) */
 (function () {
   'use strict';
-  const APP_VERSION = '1.2.2';
+  const APP_VERSION = '1.2.3';
   window.SNexus = { versao: APP_VERSION };
   const $ = s => document.querySelector(s);
 
@@ -12,6 +12,7 @@
   const POUCO = 20;          // abaixo disso o fluxo tem pouco volume e não entra nos desvios
   const DESVIO = 0.20;       // participação 20% acima (ou abaixo) da mediana = desvio
   const NI = 'Não identificado';
+  const ehNI = nome => nome === NI ? 1 : 0;   // "Não identificado" fica sempre por último nas listas
   const OBRIG = ['PERIODO', 'DATA', 'QUANTIDADE_DIAS', 'DEFEITO', 'PROBLEMA', 'SOLUCAO', 'FUNCIONALIDADE', 'FUNCIONALIDADE_MAGIC', 'TIPO', 'RESOLUCAO', 'QTD_ATENDIMENTOS'];
   const CAMPOS = ['PRODUTO', 'DEFEITO', 'PROBLEMA', 'SOLUCAO', 'API', 'FUNCIONALIDADE', 'FUNCIONALIDADE_MAGIC', 'TIPO_OS', 'TIPO', 'CATEGORIA', 'CATEGORIA_DETALHE', 'REDE', 'RESOLUCAO', 'CO'];
   const UNIFICA = ['PRODUTO', 'TIPO_OS', 'REDE', 'CO', 'FUNCIONALIDADE'];   // mesma palavra em maiúsculas/minúsculas = um valor só
@@ -516,7 +517,7 @@
       const v = S.fil[k], on = v >= 0, txt = on ? D.V[k][v] : FIL_NOME[k];
       let menu = '';
       if (S.menu === k) {
-        const ord = D.V[k].map((nome, i) => ({ nome, i, t: TOT[k][i] })).sort((a, b) => b.t - a.t);
+        const ord = D.V[k].map((nome, i) => ({ nome, i, t: TOT[k][i] })).sort((a, b) => ehNI(a.nome) - ehNI(b.nome) || b.t - a.t);
         menu = `<div class="menu" role="menu"><button data-act="fil" data-k="${k}" data-v="-1" class="${on ? '' : 'on'}">Todos</button><hr>${ord.map(o => `<button data-act="fil" data-k="${k}" data-v="${o.i}" class="${o.i === v ? 'on' : ''}">${esc(o.nome)}<small>${compacto(o.t)}</small></button>`).join('')}</div>`;
       }
       return `<div class="fcap"><button class="cap${on ? ' on' : ''}" data-act="menu" data-k="${k}" aria-expanded="${S.menu === k}" aria-label="Filtro ${FIL_NOME[k]}"><span>${esc(txt)}</span>${IC.dd}</button>${menu}</div>`;
@@ -600,7 +601,7 @@
     const metr = o => S.gMet === 'vol' ? v[o] : S.gMet === 'indev' ? (v[o + 1] + v[o + 2] > 0 ? v[o + 2] / (v[o + 1] + v[o + 2]) : null) : (v[o] > 0 ? v[o + 3] / v[o] : null);
     const geral = S.gMet === 'vol' ? null : I.f(v);
     const itens = D.V[g].map((nome, i) => ({ nome, i, o: off + i * GS })).filter(x => v[x.o] > 0).map(x => ({ ...x, n: v[x.o], m: metr(x.o) }));
-    itens.sort((a, b) => S.gMet === 'vol' ? b.n - a.n : (b.m ?? -1) - (a.m ?? -1) || b.n - a.n);   // % indevido e resolutividade: do maior para o menor
+    itens.sort((a, b) => ehNI(a.nome) - ehNI(b.nome) || (S.gMet === 'vol' ? b.n - a.n : (b.m ?? -1) - (a.m ?? -1) || b.n - a.n));   // % indevido e resolutividade: do maior para o menor
     const max = Math.max(1, ...itens.map(x => S.gMet === 'vol' ? x.n : x.m || 0));
     const escala = S.gMet === 'vol' ? max : Math.min(1, Math.max(max, geral || 0) * 1.1);
     const lin = itens.map(x => {
@@ -641,6 +642,7 @@
       .filter(x => x.n > 0).map(x => ({ ...x, m: conta(x) }));
     // nos percentuais, quem tem pouco volume vai para o fim (evita 100% de 1 acionamento no topo)
     itens.sort((a, b) => {
+      const ni = ehNI(D.V[dim][a.k]) - ehNI(D.V[dim][b.k]); if (ni) return ni;   // vai para o fim (cai em Outros)
       if (met === 'vol') return b.n - a.n;
       const ra = a.n >= POUCO, rb = b.n >= POUCO; if (ra !== rb) return ra ? -1 : 1;
       if (a.m == null || b.m == null) return a.m == null ? 1 : -1;
@@ -736,7 +738,7 @@
         const hist = L.map((p, k) => { const w = vet(r, k); return w[x.o + 4] > 0 ? w[x.o + 5] / w[x.o + 4] : null; });
         const med = medDemais(hist, L, j), ant = j > 0 ? hist[j - 1] : null;
         return { ...x, n: v[x.o + 4], u, med, ant };
-      }).sort((a, b) => b.n - a.n);
+      }).sort((a, b) => ehNI(a.nome) - ehNI(b.nome) || b.n - a.n);
     const lin = itens.map(x => {
       const st = x.n < POUCO ? 'na' : sta(x.u, x.med, false);
       const dv = x.ant != null ? x.u - x.ant : null;
@@ -811,22 +813,22 @@
   }
   function cardArvore(r) {
     const j = S.idx[S.per], A = arvore(r);
-    const ord = l => l.sort((x, y) => S.fOrd === 'vol' ? y.a.n - x.a.n : Math.abs(y.a.dif || 0) - Math.abs(x.a.dif || 0));
-    const defs = ord([...A.def.entries()].map(([k, s]) => ({ k, a: analisa(r, s, j) })).filter(x => x.a.n > 0 || (x.a.med || 0) > 0));
+    const ord = (l, nm) => l.sort((x, y) => ehNI(nm(x)) - ehNI(nm(y)) || (S.fOrd === 'vol' ? y.a.n - x.a.n : Math.abs(y.a.dif || 0) - Math.abs(x.a.dif || 0)));
+    const defs = ord([...A.def.entries()].map(([k, s]) => ({ k, a: analisa(r, s, j) })).filter(x => x.a.n > 0 || (x.a.med || 0) > 0), x => nomeDef(x.k));
     const maxPart = Math.max(0.0001, ...defs.map(x => Math.max(x.a.at || 0, x.a.med || 0)));
     let h = '';
     for (const d of defs) {
       const cd = 'd:' + d.k, ab = S.aberto.has(cd);
       h += linhaFluxo(1, cd, nomeDef(d.k), d.a, ab, maxPart, true);
       if (!ab) continue;
-      const probs = ord([...A.dp.entries()].filter(([k]) => +k.split(',')[0] === d.k).map(([k, s]) => ({ k, p: +k.split(',')[1], a: analisa(r, s, j) })).filter(x => x.a.n > 0 || (x.a.med || 0) > 0));
+      const probs = ord([...A.dp.entries()].filter(([k]) => +k.split(',')[0] === d.k).map(([k, s]) => ({ k, p: +k.split(',')[1], a: analisa(r, s, j) })).filter(x => x.a.n > 0 || (x.a.med || 0) > 0), x => nomeProb(x.p));
       for (const p of probs) {
         const cp = 'p:' + p.k, abp = S.aberto.has(cp);
         h += linhaFluxo(2, cp, nomeProb(p.p), p.a, abp, maxPart, true);
         if (!abp) continue;
         const sols = [];
         for (let f = 0; f < D.FD.length; f++) if (D.FD[f] === d.k && D.FP[f] === p.p) { const a = analisa(r, A.flw(f), j); if (a.n > 0 || (a.med || 0) > 0) sols.push({ f, a }); }
-        for (const s of ord(sols)) h += linhaFluxo(3, 'f:' + s.f, nomeSol(D.FS[s.f]), s.a, false, maxPart, false);
+        for (const s of ord(sols, x => nomeSol(D.FS[x.f]))) h += linhaFluxo(3, 'f:' + s.f, nomeSol(D.FS[s.f]), s.a, false, maxPart, false);
       }
     }
     return `<div class="card" id="cArv">
