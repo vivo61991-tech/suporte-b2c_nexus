@@ -38,7 +38,7 @@ A data pode vir como dia/mês/ano ou mês/dia/ano: o app descobre sozinho (nas l
 - **Só avisa:** dia faltando, soma dos dias diferente da linha do mês (quando o mês inteiro está na visão por dia), dia em que o log do MagicTool parece não ter sido carregado (muitos elegíveis e quase nenhum uso).
 
 ## Páginas
-- **Painel:** acionamentos (devido, indevido, improdutivo, indefinido), % indevido, resolutividade, comparação por grupo (CO, Produto, Rede, Tipo de OS) e tabela dos períodos.
+- **Painel:** acionamentos (devido, indevido, improdutivo, indefinido), % indevido, resolutividade, comparação por grupo (CO, Produto, Rede, Tipo de OS), **por fluxo** (Defeito, Problema ou Solução: os 7 primeiros e o restante somado em Outros, que abre a lista completa) e tabela dos períodos.
 - **MagicTool:** usabilidade nos fluxos elegíveis, como o técnico usou a ferramenta, quem define o acionamento (regra do MagicTool × atendente nos fluxos Sem Funcionalidade) e usabilidade por funcionalidade.
 - **Fluxos:** desvios (fluxos que subiram ou caíram) e a árvore Defeito › Problema › Solução com participação, mediana, resolutividade e % indevido; toque num fluxo para ver a evolução.
 

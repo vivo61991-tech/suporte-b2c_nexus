@@ -2,6 +2,16 @@
 
 Lista acumulada de todas as versões, da mais nova para a mais antiga.
 
+## 1.2.0 — quadro "Por fluxo" no Painel
+**Painel**
+- Novo quadro **Por fluxo**, no mesmo estilo do "Por grupo": abas **Defeito / Problema / Solução** e botões **% Indevido / Resolutividade / Acionamentos** (pedido: ver os fluxos de atendimento já na primeira tela).
+- Como são muitos itens, aparecem só os **7 primeiros**; o restante fica somado em **Outros**. Tocar em Outros abre a lista completa (e "Recolher os outros" fecha).
+- Em % Indevido e Resolutividade, itens com menos de 20 acionamentos vão para o fim da lista, para não colocar no topo um 100% de 1 acionamento.
+- Tocar num item abre a evolução dele no período.
+
+**Fluxos**
+- O "indev." da árvore e da evolução passou a seguir a mesma conta do resto do app: indevidos ÷ (devidos + indevidos). Antes dividia pelo total, incluindo improdutivos e indefinidos.
+
 ## 1.1.3 — abre no Mês
 - O app sempre abre na visão por **Mês**, no mês mais recente (pedido: o foco é o resultado mensal; os dias variam muito). Dia e Semana continuam disponíveis no seletor do topo.
 

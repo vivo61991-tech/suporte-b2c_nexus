@@ -161,6 +161,14 @@ svg.chart .col{cursor:pointer}
 .gtr{display:block;position:relative;height:9px;background:var(--p50);border-radius:6px;margin-top:5px}
 .gtr i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;transition:width .45s ease}
 .gref{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:var(--ink)}
+.gi.outros{border-top:1px dashed var(--p200)}
+.gi.outros .gn b{display:inline-flex;align-items:center;gap:4px;color:var(--p700)}
+.gi.outros .oc{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:6px;background:var(--p50);border:1px solid var(--p100)}
+.gi.outros .oc svg{width:12px;height:12px;transition:transform .15s}
+.gi.outros.aberto .oc svg{transform:rotate(90deg)}
+.gi.outros .oq{font-weight:600;color:var(--ink3);font-size:12px}
+.gi.sub{padding-left:14px;background:#faf7fc}
+.chip.recolhe{margin:8px auto 0;display:flex}
 .gleg{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--ink3);margin-top:6px}
 .gleg i{flex:none;width:2px;height:12px;background:var(--ink)}
 

@@ -2,7 +2,7 @@
    Dados: data.zip (data.txt do SELECT select_pwa_suporte_nexus_dia_mes.sql, separado por tabulação) */
 (function () {
   'use strict';
-  const APP_VERSION = '1.1.3';
+  const APP_VERSION = '1.2.0';
   window.SNexus = { versao: APP_VERSION };
   const $ = s => document.querySelector(s);
 
@@ -273,7 +273,7 @@
   let D = null, info = null, prob = null;
   const FIL0 = { CO: -1, REDE: -1, PRODUTO: -1, TIPO_OS: -1 };
   const FIL_NOME = { CO: 'CO', REDE: 'Rede', PRODUTO: 'Produto', TIPO_OS: 'Tipo OS' };
-  const S = { pg: 'painel', per: 'MES', idx: { DIA: -1, SEMANA: -1, MES: -1 }, fil: { ...FIL0 }, wd: -1, menu: null, info: new Set(), gTab: 'CO', gMet: 'indev', aberto: new Set(), dTab: 'up', fOrd: 'vol', faixa: false, tabTodos: false };
+  const S = { pg: 'painel', per: 'MES', idx: { DIA: -1, SEMANA: -1, MES: -1 }, fil: { ...FIL0 }, wd: -1, menu: null, info: new Set(), gTab: 'CO', gMet: 'indev', fxTab: 'DEFEITO', fxMet: 'indev', fxOutros: false, aberto: new Set(), dTab: 'up', fOrd: 'vol', faixa: false, tabTodos: false };
   try { const s = JSON.parse(localStorage.getItem('sn-estado') || '{}'); if (['painel', 'magic', 'fluxos'].includes(s.pg)) S.pg = s.pg; } catch (e) { /* sem armazenamento */ }
   const guardar = () => { try { localStorage.setItem('sn-estado', JSON.stringify({ pg: S.pg })); } catch (e) { /* ignora */ } };
 
@@ -283,6 +283,7 @@
   let GOFF = {}, VL = 0, SEMANAS = null, CACHE = new Map(), TOT = null;
   // vetor de cada período: 0 total · 1-4 tipos · 5 resolvidos · 6 elegíveis · 7-11 usos · 12-15 tipos dos elegíveis · 16-19 tipos dos sem funcionalidade
   const NB = 20;
+  const FS = 4;              // por fluxo e período: total, resolvidos, indevidos, devidos
   function setD(d) {
     D = d; CACHE = new Map(); SEMANAS = null;
     let o = NB; GOFF = {}; for (const g of GRUPOS) { GOFF[g] = o; o += D.V[g].length * GS; } VL = o;
@@ -313,9 +314,9 @@
     const key = 'WD' + S.wd + '|' + filKey(f);
     if (CACHE.has(key)) return CACHE.get(key);
     const b = calcBase('DIA', f), { ix, L } = diasWd(S.wd), nP = L.length, nF = D.FD.length;
-    const V = new Float64Array(nP * VL), FL = new Float64Array(nF * nP * 3);
+    const V = new Float64Array(nP * VL), FL = new Float64Array(nF * nP * FS);
     ix.forEach((k, j) => V.set(b.V.subarray(k * VL, (k + 1) * VL), j * VL));
-    for (let fl = 0; fl < nF; fl++) ix.forEach((k, j) => { const o = (fl * b.nP + k) * 3, o2 = (fl * nP + j) * 3; FL[o2] = b.FL[o]; FL[o2 + 1] = b.FL[o + 1]; FL[o2 + 2] = b.FL[o + 2]; });
+    for (let fl = 0; fl < nF; fl++) ix.forEach((k, j) => { const o = (fl * b.nP + k) * FS, o2 = (fl * nP + j) * FS; for (let x = 0; x < FS; x++) FL[o2 + x] = b.FL[o + x]; });
     const r = { L, V, FL, nP }; CACHE.set(key, r); return r;
   }
   function calcBase(per, f) {
@@ -324,18 +325,18 @@
     let r;
     if (per === 'SEMANA') {
       const b = calcBase('DIA', f), W = lista('SEMANA'), nP = W.length, nF = D.FD.length;
-      const V = new Float64Array(nP * VL), FL = new Float64Array(nF * nP * 3);
+      const V = new Float64Array(nP * VL), FL = new Float64Array(nF * nP * FS);
       W.forEach((w, j) => {
         for (const d of w.idx) {
           for (let x = 0; x < VL; x++) V[j * VL + x] += b.V[d * VL + x];
         }
       });
       const nPd = b.L.length;
-      for (let fl = 0; fl < nF; fl++) W.forEach((w, j) => { for (const d of w.idx) { const o = (fl * nPd + d) * 3, o2 = (fl * nP + j) * 3; FL[o2] += b.FL[o]; FL[o2 + 1] += b.FL[o + 1]; FL[o2 + 2] += b.FL[o + 2]; } });
+      for (let fl = 0; fl < nF; fl++) W.forEach((w, j) => { for (const d of w.idx) { const o = (fl * nPd + d) * FS, o2 = (fl * nP + j) * FS; for (let x = 0; x < FS; x++) FL[o2 + x] += b.FL[o + x]; } });
       r = { L: W, V, FL, nP };
     } else {
       const L = per === 'MES' ? D.meses : D.dias, nP = L.length, tipo = per === 'MES' ? 1 : 0, nF = D.FD.length;
-      const V = new Float64Array(nP * VL), FL = new Float64Array(nF * nP * 3);
+      const V = new Float64Array(nP * VL), FL = new Float64Array(nF * nP * FS);
       const { C, RT, RP, Q, TC, UC, RS, FLW } = D;
       const fc = Object.keys(FIL0).filter(k => f[k] >= 0).map(k => [C[k], f[k]]);
       const gc = GRUPOS.map(g => [C[g], GOFF[g]]);
@@ -353,7 +354,7 @@
           if (rs) V[o + 3] += q;
           if (u >= 0) { V[o + 4] += q; if (u === 0) V[o + 5] += q; }
         }
-        const o = (FLW[i] * nP + p) * 3; FL[o] += q; if (rs) FL[o + 1] += q; if (t === 1) FL[o + 2] += q;
+        const o = (FLW[i] * nP + p) * FS; FL[o] += q; if (rs) FL[o + 1] += q; if (t === 1) FL[o + 2] += q; else if (t === 0) FL[o + 3] += q;
       }
       r = { L, V, FL, nP };
     }
@@ -619,6 +620,58 @@
       ${infoBtn('grupos', `<p>Compara os grupos no mesmo período. A linha preta é o valor geral (com os filtros aplicados). A cor compara cada grupo com o geral; grupos com menos de ${POUCO} acionamentos ficam cinza.</p><p>Toque num grupo para filtrar o app inteiro por ele.</p>`)}
     </div>`;
   }
+  // ---- Por fluxo: Defeito, Problema ou Solução (cada um somado em todos os fluxos) ----
+  const FXTAB = [['DEFEITO', 'Defeito'], ['PROBLEMA', 'Problema'], ['SOLUCAO', 'Solução']];
+  const FXNOME = { DEFEITO: 'Defeito', PROBLEMA: 'Problema', SOLUCAO: 'Solução' };
+  const FXTOP = 7;           // mostra os 7 primeiros; o resto fica em "Outros"
+  function porDim(r, dim) {  // valor -> [total, resolvidos, indevidos, devidos] por período
+    r.dims = r.dims || {};
+    if (r.dims[dim]) return r.dims[dim];
+    const arr = dim === 'DEFEITO' ? D.FD : dim === 'PROBLEMA' ? D.FP : D.FS, m = new Map(), len = r.nP * FS;
+    for (let f = 0; f < arr.length; f++) {
+      let a = m.get(arr[f]); if (!a) { a = new Float64Array(len); m.set(arr[f], a); }
+      const o = f * len; for (let x = 0; x < len; x++) a[x] += r.FL[o + x];
+    }
+    return (r.dims[dim] = m);
+  }
+  function cardFluxo(r) {
+    const j = S.idx[S.per], dim = S.fxTab, met = S.fxMet, v = vet(r, j), I = IND[met];
+    const conta = x => met === 'vol' ? x.n : met === 'indev' ? (x.dev + x.ind > 0 ? x.ind / (x.dev + x.ind) : null) : (x.n > 0 ? x.res / x.n : null);
+    const itens = [...porDim(r, dim).entries()].map(([k, a]) => { const o = j * FS; return { k, n: a[o], res: a[o + 1], ind: a[o + 2], dev: a[o + 3] }; })
+      .filter(x => x.n > 0).map(x => ({ ...x, m: conta(x) }));
+    // nos percentuais, quem tem pouco volume vai para o fim (evita 100% de 1 acionamento no topo)
+    itens.sort((a, b) => {
+      if (met === 'vol') return b.n - a.n;
+      const ra = a.n >= POUCO, rb = b.n >= POUCO; if (ra !== rb) return ra ? -1 : 1;
+      if (a.m == null || b.m == null) return a.m == null ? 1 : -1;
+      return (met === 'indev' ? b.m - a.m : a.m - b.m) || b.n - a.n;
+    });
+    const geral = met === 'vol' ? null : I.f(v);
+    const top = itens.slice(0, FXTOP), resto = itens.slice(FXTOP);
+    const out = resto.reduce((s, x) => ({ n: s.n + x.n, res: s.res + x.res, ind: s.ind + x.ind, dev: s.dev + x.dev }), { n: 0, res: 0, ind: 0, dev: 0 });
+    out.m = conta(out);
+    const vis = top.concat(S.fxOutros ? resto : []);
+    const escala = met === 'vol' ? Math.max(1, ...vis.map(x => x.n), out.n) : Math.min(1, Math.max(geral || 0, ...vis.map(x => x.m || 0), out.m || 0) * 1.1) || 1;
+    const linha = (x, attrs, nome, extra = '') => {
+      const st = met === 'vol' || x.n < POUCO ? 'na' : sta(x.m, geral, I.maior);
+      const larg = met === 'vol' ? x.n / escala : (x.m || 0) / escala;
+      return `<button class="gi${extra}" ${attrs}><span class="gt"><span class="gn"><b>${nome}</b><small>${met === 'vol' ? pct(v[0] ? x.n / v[0] : null) + ' do total' : fmtInt(x.n) + ' acion.'}</small></span><span class="gv c-${st}" style="${met === 'vol' ? 'color:var(--ink)' : ''}">${met === 'vol' ? fmtInt(x.n) : pct(x.m)}</span></span>
+        <span class="gtr"><i style="width:${larg * 100}%;background:${met === 'vol' ? '#b48fd3' : COR[st]}"></i>${geral != null ? `<em class="gref" style="left:${geral / escala * 100}%"></em>` : ''}</span></button>`;
+    };
+    let h = top.map(x => linha(x, `data-act="fluxo" data-n="x:${dim}:${x.k}"`, esc(D.V[dim][x.k]))).join('');
+    if (resto.length) {
+      h += linha(out, `data-act="fxoutros" aria-expanded="${S.fxOutros}"`, `<span class="oc">${IC.tg}</span>Outros <span class="oq">(${resto.length})</span>`, ' outros' + (S.fxOutros ? ' aberto' : ''));
+      if (S.fxOutros) h += resto.map(x => linha(x, `data-act="fluxo" data-n="x:${dim}:${x.k}"`, esc(D.V[dim][x.k]), ' sub')).join('') + `<button class="chip recolhe" data-act="fxoutros">Recolher os outros</button>`;
+    }
+    return `<div class="card" id="cFluxo">
+      <div class="ch"><h2>Por fluxo <small>· ${esc(rotuloCurto(r.L[j]))}</small></h2></div>
+      <div class="seg abas">${FXTAB.map(([k, n]) => `<button data-act="fxtab" data-k="${k}" class="${S.fxTab === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+      <div class="met"><div class="seg mini">${GMET.map(([k, n]) => `<button data-act="fxmet" data-k="${k}" class="${S.fxMet === k ? 'on' : ''}">${n}</button>`).join('')}</div></div>
+      <div class="gl">${h || '<div class="vazio2">Sem acionamentos neste período.</div>'}</div>
+      ${geral != null ? `<div class="gleg"><i></i>${esc(I.nome)} geral: ${pct(geral)}</div>` : ''}
+      ${infoBtn('fluxo', `<p>Cada ${FXNOME[dim].toLowerCase()} somado em todos os fluxos de atendimento do ${unid()}. Aparecem os ${FXTOP} primeiros${met === 'vol' ? ' em volume' : met === 'indev' ? ' com maior % indevido' : ' com menor resolutividade'}; o restante fica somado em <b>Outros</b>, que abre a lista completa.</p><p>${met === 'vol' ? '' : `Quem tem menos de ${POUCO} acionamentos fica no fim da lista e cinza. `}A linha preta é o valor geral. Toque num item para ver a evolução.</p>`)}
+    </div>`;
+  }
   function cardTabela(r) {
     const L = r.L, j = S.idx[S.per];
     const ids = L.map((p, i) => i).reverse(), mostra = S.tabTodos ? ids : ids.filter(i => Math.abs(i - j) < 4 || i >= L.length - 7).slice(0, 10);
@@ -636,7 +689,7 @@
   }
   function pgPainel() {
     const r = calc(S.per);
-    return faixa() + cardAcionamentos(r) + cardIndevido(r) + cardResol(r) + cardGrupos(r) + cardTabela(r);
+    return faixa() + cardAcionamentos(r) + cardIndevido(r) + cardResol(r) + cardGrupos(r) + cardFluxo(r) + cardTabela(r);
   }
 
   // ---------------- Página: MagicTool ----------------
@@ -709,22 +762,22 @@
     const nP = r.nP, nF = D.FD.length, def = new Map(), dp = new Map();
     for (let f = 0; f < nF; f++) {
       const kd = D.FD[f], kp = kd + ',' + D.FP[f];
-      if (!def.has(kd)) def.set(kd, new Float64Array(nP * 3));
-      if (!dp.has(kp)) dp.set(kp, new Float64Array(nP * 3));
-      const a = def.get(kd), b = dp.get(kp), o = f * nP * 3;
-      for (let x = 0; x < nP * 3; x++) { const q = r.FL[o + x]; a[x] += q; b[x] += q; }
+      if (!def.has(kd)) def.set(kd, new Float64Array(nP * FS));
+      if (!dp.has(kp)) dp.set(kp, new Float64Array(nP * FS));
+      const a = def.get(kd), b = dp.get(kp), o = f * nP * FS;
+      for (let x = 0; x < nP * FS; x++) { const q = r.FL[o + x]; a[x] += q; b[x] += q; }
     }
-    r.arv = { def, dp, flw: f => r.FL.subarray(f * nP * 3, (f + 1) * nP * 3) };
+    r.arv = { def, dp, flw: f => r.FL.subarray(f * nP * FS, (f + 1) * nP * FS) };
     return r.arv;
   }
   // participação de um nó em cada período e a comparação com a mediana dos demais
   function analisa(r, s, j) {
-    const L = r.L, part = L.map((p, k) => { const t = vet(r, k)[0]; return t > 0 ? s[k * 3] / t : null; });
-    const med = medDemais(part, L, j), n = s[j * 3], tot = vet(r, j)[0];
+    const L = r.L, part = L.map((p, k) => { const t = vet(r, k)[0]; return t > 0 ? s[k * FS] / t : null; });
+    const med = medDemais(part, L, j), n = s[j * FS], tot = vet(r, j)[0], di = s[j * FS + 3] + s[j * FS + 2];
     const at = part[j], dif = at != null && med != null ? at - med : null, rel = dif != null && med > 0 ? dif / med : (at > 0 && med === 0 ? Infinity : null);
     const relev = Math.max(n, (med || 0) * tot) >= POUCO;
     const tend = !relev || rel == null ? 'eq' : rel > DESVIO ? 'up' : rel < -DESVIO ? 'dn' : 'eq';
-    return { part, med, n, at, dif, rel, tend, res: n ? s[j * 3 + 1] / n : null, ind: n ? s[j * 3 + 2] / n : null, tot };
+    return { part, med, n, at, dif, rel, tend, res: n ? s[j * FS + 1] / n : null, ind: di ? s[j * FS + 2] / di : null, tot };
   }
   const nomeDef = k => D.V.DEFEITO[k], nomeProb = k => D.V.PROBLEMA[k], nomeSol = k => D.V.SOLUCAO[k];
   function cardDesvios(r) {
@@ -795,6 +848,7 @@
     let s, titulo, cam;
     if (t === 'd') { s = A.def.get(+k); titulo = nomeDef(+k); cam = 'Defeito'; }
     else if (t === 'p') { s = A.dp.get(k); const [d, p] = k.split(',').map(Number); titulo = nomeProb(p); cam = 'Defeito ' + nomeDef(d) + ' › Problema'; }
+    else if (t === 'x') { const [dim, ix] = k.split(':'); s = porDim(r, dim).get(+ix); titulo = D.V[dim][+ix]; cam = FXNOME[dim] + ' · todos os fluxos'; }
     else { const f = +k; s = A.flw(f); titulo = nomeSol(D.FS[f]); cam = nomeDef(D.FD[f]) + ' › ' + nomeProb(D.FP[f]) + ' › Solução'; }
     if (!s) return;
     const a = analisa(r, s, j);
@@ -806,7 +860,7 @@
       ${chartPart(a.part, r.L, a.med)}
       <div class="leg"><span><i style="background:#EC357D"></i>subiu</span><span><i style="background:#0164C9"></i>caiu</span><span><i style="background:#b48fd3"></i>perto da mediana</span><span><i class="tr"></i>mediana ${demais()}</span></div>
       <table style="margin-top:10px"><thead><tr><th>${S.per === 'DIA' ? 'Dia' : S.per === 'SEMANA' ? 'Semana' : 'Mês'}</th><th>Acion.</th><th>% total</th><th>Resol.</th></tr></thead><tbody>
-      ${r.L.map((p, i) => i).reverse().slice(0, 14).map(i => `<tr class="${i === j ? 'sel' : ''}" style="cursor:default"><td>${esc(rotuloCurto(r.L[i]))}</td><td>${fmtInt(s[i * 3])}</td><td>${pct(a.part[i])}</td><td>${s[i * 3] ? pct(s[i * 3 + 1] / s[i * 3]) : '—'}</td></tr>`).join('')}
+      ${r.L.map((p, i) => i).reverse().slice(0, 14).map(i => `<tr class="${i === j ? 'sel' : ''}" style="cursor:default"><td>${esc(rotuloCurto(r.L[i]))}</td><td>${fmtInt(s[i * FS])}</td><td>${pct(a.part[i])}</td><td>${s[i * FS] ? pct(s[i * FS + 1] / s[i * FS]) : '—'}</td></tr>`).join('')}
       </tbody></table></div>`;
     bg.addEventListener('click', e => { if (e.target === bg || e.target.closest('[data-x]')) bg.remove(); });
     document.body.appendChild(bg);
@@ -902,6 +956,9 @@
       case 'gsel': S.fil[k] = S.fil[k] === +b.dataset.v ? -1 : +b.dataset.v; render(); toast(S.fil[k] >= 0 ? `Filtro: ${D.V[k][S.fil[k]]}` : 'Filtro retirado'); break;
       case 'gtab': S.gTab = k; render(); break;
       case 'gmet': S.gMet = k; render(); break;
+      case 'fxtab': S.fxTab = k; S.fxOutros = false; render(); break;
+      case 'fxmet': S.fxMet = k; S.fxOutros = false; render(); break;
+      case 'fxoutros': S.fxOutros = !S.fxOutros; render(); if (!S.fxOutros) { const c = document.getElementById('cFluxo'); if (c && c.getBoundingClientRect().top < 0) c.scrollIntoView({ block: 'start' }); } break;
       case 'info': S.info.has(k) ? S.info.delete(k) : S.info.add(k); render(); break;
       case 'todos': S.tabTodos = !S.tabTodos; render(); break;
       case 'dtab': S.dTab = k; render(); break;
