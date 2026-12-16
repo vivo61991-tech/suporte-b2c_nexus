@@ -2,7 +2,7 @@
    Dados: data.zip (data.txt do SELECT select_pwa_suporte_nexus_dia_mes.sql, separado por tabulação) */
 (function () {
   'use strict';
-  const APP_VERSION = '1.2.4';
+  const APP_VERSION = '1.2.5';
   window.SNexus = { versao: APP_VERSION };
   const $ = s => document.querySelector(s);
 
@@ -274,7 +274,7 @@
   let D = null, info = null, prob = null;
   const FIL0 = { CO: -1, REDE: -1, PRODUTO: -1, TIPO_OS: -1 };
   const FIL_NOME = { CO: 'CO', REDE: 'Rede', PRODUTO: 'Produto', TIPO_OS: 'Tipo OS' };
-  const S = { pg: 'painel', per: 'MES', idx: { DIA: -1, SEMANA: -1, MES: -1 }, fil: { ...FIL0 }, wd: -1, menu: null, info: new Set(), gTab: 'CO', gMet: 'indev', fxTab: 'DEFEITO', fxMet: 'indev', fxOutros: false, aberto: new Set(), dTab: 'up', fOrd: 'vol', faixa: false, tabTodos: false };
+  const S = { pg: 'painel', per: 'MES', idx: { DIA: -1, SEMANA: -1, MES: -1 }, fil: { ...FIL0 }, wd: -1, menu: null, info: new Set(), gTab: 'CO', gMet: 'vol', fxTab: 'DEFEITO', fxMet: 'vol', fxOutros: false, aberto: new Set(), dTab: 'up', fOrd: 'vol', faixa: false, tabTodos: false };
   try { const s = JSON.parse(localStorage.getItem('sn-estado') || '{}'); if (['painel', 'magic', 'fluxos'].includes(s.pg)) S.pg = s.pg; } catch (e) { /* sem armazenamento */ }
   const guardar = () => { try { localStorage.setItem('sn-estado', JSON.stringify({ pg: S.pg })); } catch (e) { /* ignora */ } };
 
@@ -595,7 +595,7 @@
       `<p><b>Resolutividade = atendimentos resolvidos ÷ total de acionamentos</b> (campo RESOLUÇÃO: Resolvido ou Rechamou).</p><p>Quanto <b>maior</b>, melhor. A cor compara com a mediana ${demais()}: até 10% abaixo é <b>Em atenção</b>; mais que isso, <b>Crítico</b>.</p>`);
   }
   const GTAB = [['CO', 'CO'], ['PRODUTO', 'Produto'], ['REDE', 'Rede'], ['TIPO_OS', 'Tipo de OS']];
-  const GMET = [['indev', '% Indevido'], ['resol', 'Resolutividade'], ['vol', 'Acionamentos']];
+  const GMET = [['vol', 'Acionamentos'], ['resol', 'Resolutividade'], ['indev', '% Indevido']];
   function cardGrupos(r) {
     const j = S.idx[S.per], g = S.gTab, off = GOFF[g], v = vet(r, j), I = IND[S.gMet];
     const metr = o => S.gMet === 'vol' ? v[o] : S.gMet === 'indev' ? (v[o + 1] + v[o + 2] > 0 ? v[o + 2] / (v[o + 1] + v[o + 2]) : null) : (v[o] > 0 ? v[o + 3] / v[o] : null);

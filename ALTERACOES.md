@@ -2,6 +2,9 @@
 
 Lista acumulada de todas as versões, da mais nova para a mais antiga.
 
+## 1.2.5 — ordem dos botões
+- **Painel › Por grupo e Por fluxo:** os botões agora seguem a ordem **Acionamentos, Resolutividade, % Indevido**, e o app sempre abre com **Acionamentos** selecionado.
+
 ## 1.2.4 — Como o técnico usou
 - **MagicTool › Como o técnico usou:** as situações (usou antes de ligar, não usou, não aguardou o tempo mínimo etc.) agora aparecem do **maior volume para o menor**, no período e filtros escolhidos. Cada uma mantém a sua cor.
 
