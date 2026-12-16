@@ -2,6 +2,9 @@
 
 Lista acumulada de todas as versões, da mais nova para a mais antiga.
 
+## 1.1.2 — ícone novo
+- Ícone trocado pela **árvore do fluxo com ramos coloridos**: um ponto de partida que se abre em três caminhos, terminando em ✓ verde, ! laranja e ✕ rosa (pedido: ícone mais ligado a fluxo e com mais cores). A imagem de prévia ao compartilhar o link também foi atualizada.
+
 ## 1.1.1 — CO
 - Valor de CO que não é sigla (ex.: "JUAZEIRO DO NORTE", que é falha de cadastro) passa a contar como **Não identificado**, junto com os vazios e NONE.
 
