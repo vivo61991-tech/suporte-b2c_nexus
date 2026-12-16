@@ -284,6 +284,13 @@ button.cd.on{background:var(--p700);color:#fff}
 .dres b{display:block;font-size:17px;font-weight:760;font-variant-numeric:tabular-nums}
 .dres span{font-size:11px;color:var(--ink2);font-weight:650}
 
+/* pergunta ao sair */
+.sheet.sair{max-width:360px;text-align:center;padding:20px 18px 16px}
+.sheet.sair h3{margin:0 0 6px;font-size:17px}
+.sheet.sair p{margin:0 0 14px;color:var(--ink2);font-size:14px}
+.sheet.sair .acoes{display:flex;gap:8px}
+.sheet.sair .acoes .btn{flex:1;margin:0}
+
 /* menu de baixo */
 .bnav{position:fixed;left:0;right:0;bottom:0;z-index:15;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-top:1px solid var(--line);padding:6px 10px calc(6px + var(--safe-b))}
 .bnav .wrap{display:flex;gap:6px}

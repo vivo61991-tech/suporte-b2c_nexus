@@ -2,7 +2,7 @@
    Dados: data.zip (data.txt do SELECT select_pwa_suporte_nexus_dia_mes.sql, separado por tabulação) */
 (function () {
   'use strict';
-  const APP_VERSION = '1.2.1';
+  const APP_VERSION = '1.2.2';
   window.SNexus = { versao: APP_VERSION };
   const $ = s => document.querySelector(s);
 
@@ -977,6 +977,33 @@
   let tx0 = null, ty0 = 0;
   $('#main').addEventListener('touchstart', e => { const c = e.target.closest('#cAcion,#cUsab,#cDesv'); if (!c || e.target.closest('.menu')) { tx0 = null; return; } tx0 = e.touches[0].clientX; ty0 = e.touches[0].clientY; }, { passive: true });
   $('#main').addEventListener('touchend', e => { if (tx0 == null) return; const dx = e.changedTouches[0].clientX - tx0, dy = e.changedTouches[0].clientY - ty0; tx0 = null; if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) irPer(S.idx[S.per] + (dx < 0 ? 1 : -1)); }, { passive: true });
+
+  // ---------------- Botão voltar do celular ----------------
+  // O voltar não fecha o app: primeiro fecha o que estiver aberto (janela, imagem, lista de opções),
+  // depois volta para o Painel e, no último caso, pergunta se quer sair.
+  let saindo = false;
+  function guarda() { try { history.pushState({ sn: 'guarda' }, ''); } catch (e) { /* sem histórico */ } }
+  function perguntaSair() {
+    const bg = document.createElement('div'); bg.className = 'sheet-bg'; bg.dataset.sair = '1';
+    bg.innerHTML = `<div class="sheet sair" role="alertdialog" aria-label="Sair do app"><h3>Sair do Suporte B2C Nexus?</h3><p>Você está na tela inicial. Deseja fechar o app?</p><div class="acoes"><button class="btn sec" data-fica>Ficar</button><button class="btn" data-sai>Sair</button></div></div>`;
+    bg.addEventListener('click', e => {
+      if (e.target.closest('[data-sai]')) { saindo = true; bg.remove(); history.go(-2); setTimeout(() => { try { window.close(); } catch (er) { /* ignora */ } }, 400); }
+      else if (e.target === bg || e.target.closest('[data-fica]')) bg.remove();
+    });
+    document.body.appendChild(bg);
+  }
+  window.addEventListener('popstate', () => {
+    if (saindo) return;
+    guarda();                                                   // continua dentro do app
+    const aberto = document.querySelector('.prev-bg, .sheet-bg');
+    if (aberto) { aberto.remove(); return; }                    // janela, calendário, imagem ou a própria pergunta
+    if (S.menu) { S.menu = null; render(); return; }            // lista de opções aberta
+    if (!D) { perguntaSair(); return; }
+    if (S.pg !== 'painel') { S.pg = 'painel'; render(true); window.scrollTo(0, 0); return; }
+    perguntaSair();
+  });
+  try { history.replaceState({ sn: 'base' }, ''); } catch (e) { /* ignora */ }
+  guarda();
 
   // ---------------- Compartilhar a imagem da página ----------------
   function carregaScript(src) { return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('não carregou ' + src)); document.head.appendChild(s); }); }
