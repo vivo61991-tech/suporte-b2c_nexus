@@ -2,6 +2,9 @@
 
 Lista acumulada de todas as versões, da mais nova para a mais antiga.
 
+## 1.1.3 — abre no Mês
+- O app sempre abre na visão por **Mês**, no mês mais recente (pedido: o foco é o resultado mensal; os dias variam muito). Dia e Semana continuam disponíveis no seletor do topo.
+
 ## 1.1.2 — ícone novo
 - Ícone trocado pela **árvore do fluxo com ramos coloridos**: um ponto de partida que se abre em três caminhos, terminando em ✓ verde, ! laranja e ✕ rosa (pedido: ícone mais ligado a fluxo e com mais cores). A imagem de prévia ao compartilhar o link também foi atualizada.
 
