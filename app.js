@@ -2,7 +2,7 @@
    Dados: data.zip (data.txt do SELECT select_pwa_suporte_nexus_dia_mes.sql, separado por tabulação) */
 (function () {
   'use strict';
-  const APP_VERSION = '1.2.0';
+  const APP_VERSION = '1.2.1';
   window.SNexus = { versao: APP_VERSION };
   const $ = s => document.querySelector(s);
 
@@ -600,7 +600,7 @@
     const metr = o => S.gMet === 'vol' ? v[o] : S.gMet === 'indev' ? (v[o + 1] + v[o + 2] > 0 ? v[o + 2] / (v[o + 1] + v[o + 2]) : null) : (v[o] > 0 ? v[o + 3] / v[o] : null);
     const geral = S.gMet === 'vol' ? null : I.f(v);
     const itens = D.V[g].map((nome, i) => ({ nome, i, o: off + i * GS })).filter(x => v[x.o] > 0).map(x => ({ ...x, n: v[x.o], m: metr(x.o) }));
-    itens.sort((a, b) => S.gMet === 'vol' ? b.n - a.n : (S.gMet === 'indev' ? (b.m ?? -1) - (a.m ?? -1) : (a.m ?? 2) - (b.m ?? 2)));
+    itens.sort((a, b) => S.gMet === 'vol' ? b.n - a.n : (b.m ?? -1) - (a.m ?? -1) || b.n - a.n);   // % indevido e resolutividade: do maior para o menor
     const max = Math.max(1, ...itens.map(x => S.gMet === 'vol' ? x.n : x.m || 0));
     const escala = S.gMet === 'vol' ? max : Math.min(1, Math.max(max, geral || 0) * 1.1);
     const lin = itens.map(x => {
@@ -644,7 +644,7 @@
       if (met === 'vol') return b.n - a.n;
       const ra = a.n >= POUCO, rb = b.n >= POUCO; if (ra !== rb) return ra ? -1 : 1;
       if (a.m == null || b.m == null) return a.m == null ? 1 : -1;
-      return (met === 'indev' ? b.m - a.m : a.m - b.m) || b.n - a.n;
+      return (b.m - a.m) || b.n - a.n;   // do maior para o menor
     });
     const geral = met === 'vol' ? null : I.f(v);
     const top = itens.slice(0, FXTOP), resto = itens.slice(FXTOP);
@@ -669,7 +669,7 @@
       <div class="met"><div class="seg mini">${GMET.map(([k, n]) => `<button data-act="fxmet" data-k="${k}" class="${S.fxMet === k ? 'on' : ''}">${n}</button>`).join('')}</div></div>
       <div class="gl">${h || '<div class="vazio2">Sem acionamentos neste período.</div>'}</div>
       ${geral != null ? `<div class="gleg"><i></i>${esc(I.nome)} geral: ${pct(geral)}</div>` : ''}
-      ${infoBtn('fluxo', `<p>Cada ${FXNOME[dim].toLowerCase()} somado em todos os fluxos de atendimento do ${unid()}. Aparecem os ${FXTOP} primeiros${met === 'vol' ? ' em volume' : met === 'indev' ? ' com maior % indevido' : ' com menor resolutividade'}; o restante fica somado em <b>Outros</b>, que abre a lista completa.</p><p>${met === 'vol' ? '' : `Quem tem menos de ${POUCO} acionamentos fica no fim da lista e cinza. `}A linha preta é o valor geral. Toque num item para ver a evolução.</p>`)}
+      ${infoBtn('fluxo', `<p>Cada ${FXNOME[dim].toLowerCase()} somado em todos os fluxos de atendimento do ${unid()}. Aparecem os ${FXTOP} primeiros${met === 'vol' ? ' em volume' : met === 'indev' ? ' com maior % indevido' : ' com maior resolutividade'}; o restante fica somado em <b>Outros</b> (sempre por último), que abre a lista completa. Os itens abertos de Outros aparecem mais claros: eles são a composição do Outros.</p><p>${met === 'vol' ? '' : `Quem tem menos de ${POUCO} acionamentos fica no fim da lista e cinza. `}A linha preta é o valor geral. Toque num item para ver a evolução.</p>`)}
     </div>`;
   }
   function cardTabela(r) {

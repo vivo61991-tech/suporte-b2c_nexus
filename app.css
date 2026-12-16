@@ -167,7 +167,12 @@ svg.chart .col{cursor:pointer}
 .gi.outros .oc svg{width:12px;height:12px;transition:transform .15s}
 .gi.outros.aberto .oc svg{transform:rotate(90deg)}
 .gi.outros .oq{font-weight:600;color:var(--ink3);font-size:12px}
-.gi.sub{padding-left:14px;background:#faf7fc}
+.gi.sub{padding-left:14px;margin-left:10px;width:calc(100% - 10px);border-left:2px solid var(--p100);border-top-color:#f1ecf6}
+.gi.sub .gn b{font-weight:550;color:var(--ink2)}
+.gi.sub .gv{opacity:.6;font-weight:700}
+.gi.sub .gtr{height:6px;background:#f7f3fb}
+.gi.sub .gtr i{opacity:.4}
+.gi.sub .gref{opacity:.35}
 .chip.recolhe{margin:8px auto 0;display:flex}
 .gleg{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--ink3);margin-top:6px}
 .gleg i{flex:none;width:2px;height:12px;background:var(--ink)}

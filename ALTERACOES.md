@@ -2,6 +2,10 @@
 
 Lista acumulada de todas as versões, da mais nova para a mais antiga.
 
+## 1.2.1 — Outros e ordem da resolutividade
+- Os itens que abrem dentro de **Outros** (quadro Por fluxo) aparecem mais claros e recuados, para deixar claro que o Outros é o total deles.
+- **Resolutividade**, tanto no Por grupo quanto no Por fluxo, agora ordena da **maior para a menor**. O **Outros** continua sempre por último, mesmo com resolutividade maior.
+
 ## 1.2.0 — quadro "Por fluxo" no Painel
 **Painel**
 - Novo quadro **Por fluxo**, no mesmo estilo do "Por grupo": abas **Defeito / Problema / Solução** e botões **% Indevido / Resolutividade / Acionamentos** (pedido: ver os fluxos de atendimento já na primeira tela).
