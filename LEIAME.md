@@ -16,7 +16,7 @@ A data pode vir como dia/mês/ano ou mês/dia/ano: o app descobre sozinho (nas l
 ## Colunas
 - **Obrigatórias:** `PERIODO` (DATA ou MES), `DATA`, `QUANTIDADE_DIAS`, `DEFEITO`, `PROBLEMA`, `SOLUCAO`, `FUNCIONALIDADE`, `FUNCIONALIDADE_MAGIC`, `TIPO`, `RESOLUCAO`, `QTD_ATENDIMENTOS`.
 - **Filtros:** `CO`, `REDE`, `PRODUTO`, `TIPO_OS`.
-- Valores escritos de jeitos diferentes viram um só (ex.: `DEFEITO` e `Defeito`). Vazio, `null` e `NONE` aparecem como **Não identificado**.
+- Valores escritos de jeitos diferentes viram um só (ex.: `DEFEITO` e `Defeito`). Vazio, `null` e `NONE` aparecem como **Não identificado**. No CO, o que não for sigla (ex.: nome de cidade, falha de cadastro) também entra em Não identificado.
 
 ## Indicadores
 | Indicador | Conta | Melhor quando |

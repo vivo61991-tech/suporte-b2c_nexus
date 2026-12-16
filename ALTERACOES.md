@@ -2,6 +2,9 @@
 
 Lista acumulada de todas as versões, da mais nova para a mais antiga.
 
+## 1.1.1 — CO
+- Valor de CO que não é sigla (ex.: "JUAZEIRO DO NORTE", que é falha de cadastro) passa a contar como **Não identificado**, junto com os vazios e NONE.
+
 ## 1.1.0 — filtro por dia da semana
 **Geral (visão por Dia, nas três páginas)**
 - Novo seletor ao lado da data: **Todos os dias / Só segundas … Só domingos**, igual ao do PWA Dependência de Campo (pedido: comparar só os mesmos dias da semana, já que domingo e segunda têm volumes muito diferentes).

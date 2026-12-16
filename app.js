@@ -2,7 +2,7 @@
    Dados: data.zip (data.txt do SELECT select_pwa_suporte_nexus_dia_mes.sql, separado por tabulação) */
 (function () {
   'use strict';
-  const APP_VERSION = '1.1.0';
+  const APP_VERSION = '1.1.1';
   window.SNexus = { versao: APP_VERSION };
   const $ = s => document.querySelector(s);
 
@@ -103,6 +103,7 @@
     const cod = (c, raw) => {
       let v = raw == null ? '' : raw.trim();
       if (!v || /^(null|none|\(null\))$/i.test(v)) v = NI;
+      else if (c === 'CO' && !/^[A-Za-z]{2,4}$/.test(v)) v = NI;   // CO é sempre uma sigla (TEL, CTA, SPO); nome de cidade é falha de cadastro
       const d = dic[c]; let k = d.m.get(v);
       if (k === undefined) { k = d.v.length; d.m.set(v, k); d.v.push(v); }
       return k;
