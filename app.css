@@ -60,6 +60,11 @@ main{padding:12px 12px calc(92px + var(--safe-b))}
 .nav{display:flex;align-items:center;gap:6px;min-width:0}
 .nav .a{width:32px;height:32px;border-radius:10px;border:1px solid var(--line);display:grid;place-items:center;color:var(--p700);flex:none}
 .nav .a:disabled{color:var(--ink3);opacity:.45;cursor:default}
+.wdbox{position:relative;margin-left:auto;flex:none}
+.wdbox .chip svg{width:12px;height:12px}
+.chip.on{background:var(--p700);color:#fff;border-color:var(--p700)}
+.wdbox .menu{left:auto;right:0;min-width:190px}
+.menu button svg{color:var(--p700);flex:none}
 .nav .dbt{border-radius:10px;padding:2px 6px;font-size:18px;font-weight:750;letter-spacing:-.2px;min-width:118px;text-align:center;line-height:1.2}
 .nav .dbt span{text-decoration:underline dotted 1.5px;text-decoration-color:var(--p300);text-underline-offset:4px}
 .nav .dbt small{display:block;font-size:11px;font-weight:600;color:var(--warn);text-decoration:none}

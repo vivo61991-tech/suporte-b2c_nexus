@@ -42,7 +42,7 @@ A data pode vir como dia/mês/ano ou mês/dia/ano: o app descobre sozinho (nas l
 - **MagicTool:** usabilidade nos fluxos elegíveis, como o técnico usou a ferramenta, quem define o acionamento (regra do MagicTool × atendente nos fluxos Sem Funcionalidade) e usabilidade por funcionalidade.
 - **Fluxos:** desvios (fluxos que subiram ou caíram) e a árvore Defeito › Problema › Solução com participação, mediana, resolutividade e % indevido; toque num fluxo para ver a evolução.
 
-O período, a data e os filtros valem para as três páginas.
+O período, a data e os filtros valem para as três páginas. Na visão por Dia, o seletor **Todos os dias / Só segundas…** mostra só aquele dia da semana: a variação passa a ser contra o mesmo dia da semana anterior e a mediana, a das demais segundas (terças etc.).
 
 ## Arquivos
 `index.html`, `app.css`, `app.js`, `sw.js` (funciona sem internet), `manifest.webmanifest`, ícones, `og-image.png` (prévia ao compartilhar o link), `html2canvas.min.js` (imagem do botão compartilhar), `data.zip` (dados), `select_pwa_suporte_nexus_dia_mes.sql` (SELECT), `ALTERACOES.md` (histórico de versões).

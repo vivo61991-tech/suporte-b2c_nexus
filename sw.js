@@ -1,5 +1,5 @@
 /* Suporte B2C Nexus — service worker */
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const CACHE = 'sn-painel-v' + VERSION;
 const CORE = ['./', 'index.html', 'app.css?v=' + VERSION, 'app.js?v=' + VERSION, 'manifest.webmanifest', 'icon-192.png?v=1', 'icon-512.png?v=1', 'icon-maskable-512.png?v=1', 'html2canvas.min.js?v=1.4.1'];
 

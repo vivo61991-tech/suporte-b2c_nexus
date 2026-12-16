@@ -2,7 +2,7 @@
    Dados: data.zip (data.txt do SELECT select_pwa_suporte_nexus_dia_mes.sql, separado por tabulação) */
 (function () {
   'use strict';
-  const APP_VERSION = '1.0.0';
+  const APP_VERSION = '1.1.0';
   window.SNexus = { versao: APP_VERSION };
   const $ = s => document.querySelector(s);
 
@@ -35,6 +35,7 @@
   const MESES_NOME = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
   const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
   const WD = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+  const WDP = ['domingos', 'segundas', 'terças', 'quartas', 'quintas', 'sextas', 'sábados'];
   const ymd = s => s.split('-').map(Number);
   const iso = (y, m, d) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
   const diasNoMes = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
@@ -52,6 +53,7 @@
     tg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
     ok: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" fill="currentColor" stroke="none"/><path d="M7.5 12.5l3 3 6-6.5" stroke="#fff"/></svg>',
     al: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" fill="currentColor" stroke="none"/><path d="M12 7v6M12 16.8v.2" stroke="#fff"/></svg>',
+    ck: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
     chev: '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>'
   };
   let tt;
@@ -269,7 +271,7 @@
   let D = null, info = null, prob = null;
   const FIL0 = { CO: -1, REDE: -1, PRODUTO: -1, TIPO_OS: -1 };
   const FIL_NOME = { CO: 'CO', REDE: 'Rede', PRODUTO: 'Produto', TIPO_OS: 'Tipo OS' };
-  const S = { pg: 'painel', per: 'DIA', idx: { DIA: -1, SEMANA: -1, MES: -1 }, fil: { ...FIL0 }, menu: null, info: new Set(), gTab: 'CO', gMet: 'indev', aberto: new Set(), dTab: 'up', fOrd: 'vol', faixa: false, tabTodos: false };
+  const S = { pg: 'painel', per: 'DIA', idx: { DIA: -1, SEMANA: -1, MES: -1 }, fil: { ...FIL0 }, wd: -1, menu: null, info: new Set(), gTab: 'CO', gMet: 'indev', aberto: new Set(), dTab: 'up', fOrd: 'vol', faixa: false, tabTodos: false };
   try { const s = JSON.parse(localStorage.getItem('sn-estado') || '{}'); if (['painel', 'magic', 'fluxos'].includes(s.pg)) S.pg = s.pg; if (['DIA', 'SEMANA', 'MES'].includes(s.per)) S.per = s.per; } catch (e) { /* sem armazenamento */ }
   const guardar = () => { try { localStorage.setItem('sn-estado', JSON.stringify({ pg: S.pg, per: S.per })); } catch (e) { /* ignora */ } };
 
@@ -296,17 +298,30 @@
     out.forEach(s => { s.parcial = s.dias < 7; s.de = D.dias[s.idx[0]].ini; s.ate = D.dias[s.idx[s.idx.length - 1]].ini; });
     return out;
   }
-  function lista(t) { if (!D) return []; if (t === 'SEMANA') return SEMANAS || (SEMANAS = semanas()); return t === 'MES' ? D.meses : D.dias; }
+  function lista(t) { if (!D) return []; if (t === 'SEMANA') return SEMANAS || (SEMANAS = semanas()); if (t === 'MES') return D.meses; return S.wd >= 0 ? diasWd(S.wd).L : D.dias; }
+  // filtro "Só segundas…" (visão por dia): só os dias daquele dia da semana
+  const WDC = new Map();
+  function diasWd(w) { if (!WDC.has(w)) { const ix = []; D.dias.forEach((p, k) => { if (wdDe(p.ini) === w) ix.push(k); }); WDC.set(w, { ix, L: ix.map(k => D.dias[k]) }); } return WDC.get(w); }
   const filKey = f => Object.keys(FIL0).map(k => f[k]).join(',');
   const semFiltro = f => Object.keys(FIL0).every(k => f[k] < 0);
 
   // contas de todos os períodos de um tipo, com o filtro aplicado
   function calc(per, f = S.fil) {
+    if (per !== 'DIA' || S.wd < 0) return calcBase(per, f);
+    const key = 'WD' + S.wd + '|' + filKey(f);
+    if (CACHE.has(key)) return CACHE.get(key);
+    const b = calcBase('DIA', f), { ix, L } = diasWd(S.wd), nP = L.length, nF = D.FD.length;
+    const V = new Float64Array(nP * VL), FL = new Float64Array(nF * nP * 3);
+    ix.forEach((k, j) => V.set(b.V.subarray(k * VL, (k + 1) * VL), j * VL));
+    for (let fl = 0; fl < nF; fl++) ix.forEach((k, j) => { const o = (fl * b.nP + k) * 3, o2 = (fl * nP + j) * 3; FL[o2] = b.FL[o]; FL[o2 + 1] = b.FL[o + 1]; FL[o2 + 2] = b.FL[o + 2]; });
+    const r = { L, V, FL, nP }; CACHE.set(key, r); return r;
+  }
+  function calcBase(per, f) {
     const key = per + '|' + filKey(f);
     if (CACHE.has(key)) return CACHE.get(key);
     let r;
     if (per === 'SEMANA') {
-      const b = calc('DIA', f), W = lista('SEMANA'), nP = W.length, nF = D.FD.length;
+      const b = calcBase('DIA', f), W = lista('SEMANA'), nP = W.length, nF = D.FD.length;
       const V = new Float64Array(nP * VL), FL = new Float64Array(nF * nP * 3);
       W.forEach((w, j) => {
         for (const d of w.idx) {
@@ -317,7 +332,7 @@
       for (let fl = 0; fl < nF; fl++) W.forEach((w, j) => { for (const d of w.idx) { const o = (fl * nPd + d) * 3, o2 = (fl * nP + j) * 3; FL[o2] += b.FL[o]; FL[o2 + 1] += b.FL[o + 1]; FL[o2 + 2] += b.FL[o + 2]; } });
       r = { L: W, V, FL, nP };
     } else {
-      const L = lista(per), nP = L.length, tipo = per === 'MES' ? 1 : 0, nF = D.FD.length;
+      const L = per === 'MES' ? D.meses : D.dias, nP = L.length, tipo = per === 'MES' ? 1 : 0, nF = D.FD.length;
       const V = new Float64Array(nP * VL), FL = new Float64Array(nF * nP * 3);
       const { C, RT, RP, Q, TC, UC, RS, FLW } = D;
       const fc = Object.keys(FIL0).filter(k => f[k] >= 0).map(k => [C[k], f[k]]);
@@ -371,13 +386,14 @@
 
   // ---------------- Rótulos de período ----------------
   const unid = () => S.per === 'DIA' ? 'dia' : S.per === 'SEMANA' ? 'semana' : 'mês';
-  const demais = () => S.per === 'DIA' ? 'dos demais dias' : S.per === 'SEMANA' ? 'das demais semanas' : 'dos demais meses';
+  const porUnid = () => S.per === 'DIA' && S.wd >= 0 ? `· só ${WDP[S.wd]}` : `por ${unid()}`;
+  const demais = () => S.per === 'DIA' ? (S.wd >= 0 ? `das demais ${WDP[S.wd]}` : 'dos demais dias') : S.per === 'SEMANA' ? 'das demais semanas' : 'dos demais meses';
   const diaCurto = s => `${WD[wdDe(s)]}, ${+s.slice(8, 10)}/${MES[+s.slice(5, 7) - 1]}`;
   const rotulo = p => p.tipo === 'DIA' ? diaCurto(p.ini) : p.tipo === 'SEMANA' ? `${ddmm(p.ini)} a ${ddmm(p.fim)}` : `${MESES_NOME[+p.ini.slice(5, 7) - 1]}/${p.ini.slice(2, 4)}`;
   const rotuloCurto = p => p.tipo === 'DIA' ? `${+p.ini.slice(8, 10)}/${MES[+p.ini.slice(5, 7) - 1]}` : p.tipo === 'SEMANA' ? `${ddmm(p.ini)} a ${ddmm(p.fim)}` : `${MES[+p.ini.slice(5, 7) - 1]}/${p.ini.slice(2, 4)}`;
-  const linhasX = p => p.tipo === 'DIA' ? [String(+p.ini.slice(8, 10)), WD[wdDe(p.ini)].toUpperCase()] : p.tipo === 'SEMANA' ? [ddmm(p.ini), 'a ' + ddmm(p.fim)] : [MES[+p.ini.slice(5, 7) - 1].toUpperCase(), p.ini.slice(0, 4)];
+  const linhasX = p => p.tipo === 'DIA' ? [S.wd >= 0 ? ddmm(p.ini) : String(+p.ini.slice(8, 10)), WD[wdDe(p.ini)].toUpperCase()] : p.tipo === 'SEMANA' ? [ddmm(p.ini), 'a ' + ddmm(p.fim)] : [MES[+p.ini.slice(5, 7) - 1].toUpperCase(), p.ini.slice(0, 4)];
   const parcialTxt = p => !p.parcial ? '' : p.tipo === 'SEMANA' ? `parcial: ${p.dias} de 7 dias` : `parcial: ${p.dias} de ${diasNoMes(...ymd(p.ini).slice(0, 2))} dias`;
-  const antTxt = () => S.per === 'DIA' ? 'dia anterior' : S.per === 'SEMANA' ? 'semana anterior' : 'mês anterior';
+  const antTxt = () => S.per === 'DIA' ? (S.wd >= 0 ? 'mesmo dia da semana anterior' : 'dia anterior') : S.per === 'SEMANA' ? 'semana anterior' : 'mês anterior';
 
   // ---------------- Gráficos (SVG) ----------------
   const W = 338, PW = 300;
@@ -485,7 +501,12 @@
       <button class="a" data-act="ant" ${j <= 0 ? 'disabled' : ''} aria-label="${esc(antTxt())}">${IC.l}</button>
       <button class="dbt${dom ? ' dom' : ''}" data-act="cal" aria-label="Escolher o período"><span>${esc(rotulo(p))}</span>${p.parcial ? `<small>${esc(parcialTxt(p))}</small>` : ''}</button>
       <button class="a" data-act="prox" ${j >= L.length - 1 ? 'disabled' : ''} aria-label="Próximo período">${IC.r}</button>
-    </div></div>`;
+    </div>${S.per === 'DIA' ? wdMenu() : ''}</div>`;
+  }
+  function wdMenu() {
+    const tem = new Set(D.dias.map(p => wdDe(p.ini)));
+    return `<div class="wdbox"><button class="chip${S.wd >= 0 ? ' on' : ''}" data-act="menu" data-k="WD" aria-haspopup="menu" aria-expanded="${S.menu === 'WD'}">${S.wd < 0 ? 'Todos os dias' : 'Só ' + WDP[S.wd]} ${IC.dd}</button>
+      ${S.menu === 'WD' ? `<div class="menu" role="menu"><button data-act="wd" data-v="-1" class="${S.wd < 0 ? 'on' : ''}">Todos os dias${S.wd < 0 ? IC.ck : ''}</button><hr>${[1, 2, 3, 4, 5, 6, 0].filter(w => tem.has(w)).map(w => `<button data-act="wd" data-v="${w}" class="${S.wd === w ? 'on' : ''}">Só ${WDP[w]}${S.wd === w ? IC.ck : ''}</button>`).join('')}</div>` : ''}</div>`;
   }
   function capsulas() {
     const caps = Object.keys(FIL0).map(k => {
@@ -537,7 +558,7 @@
       <div class="vs" style="margin:2px 0 0">${varVol(r, j)}</div>
       <div class="comp">${pb}</div>
       <div class="tipos4">${partes.map(x => `<div style="border-top-color:${TIPO_COR[x.k]}"><span>${TIPO_NOME[x.k]}</span><b>${fmtInt(x.q)}</b><em style="color:${x.k === 3 ? '#5b5068' : TIPO_COR[x.k]}">${pct(tot ? x.q / tot : null)}</em></div>`).join('')}</div></div>
-      <div class="divi"><div class="lbl2"><span class="lbl">Acionamentos por ${unid()}</span></div>
+      <div class="divi"><div class="lbl2"><span class="lbl">Acionamentos ${porUnid()}</span></div>
       ${chartTipos(r)}
       <div class="leg">${TIPOS.map((t, k) => `<span><i style="background:${TIPO_COR[k]}"></i>${TIPO_NOME[k]}</span>`).join('')}</div></div>
       ${infoBtn('acion', `<p><b>Devido:</b> o técnico precisava do CO. <b>Indevido:</b> o técnico poderia ter resolvido sem ligar (não usou o MagicTool quando devia, ou foi um processo de campo). <b>Improdutivo:</b> queda de ligação sem funcionalidade. <b>Indefinido:</b> o atendente não concluiu o registro.</p><p>Nos fluxos com funcionalidade no MagicTool, devido ou indevido vem da regra do MagicTool. Nos fluxos <b>Sem Funcionalidade</b>, vale a classificação do próprio atendente.</p><p>${S.per === 'DIA' ? '' : 'Períodos parciais aparecem hachurados; a variação usa a média por dia. '}Toque numa coluna para ir àquele ${unid()}.</p>`)}
@@ -551,7 +572,7 @@
       ${comparacao(v, j > 0 ? vals[j - 1] : null, med, I.maior)}
       ${trilho(v, med, I.maior, 0, 1)}
       ${extra || ''}
-      <div class="divi"><div class="lbl2"><span class="lbl">${esc(I.nome)} por ${unid()}</span></div>
+      <div class="divi"><div class="lbl2"><span class="lbl">${esc(I.nome)} ${porUnid()}</span></div>
       ${chartPct(r, ind, med)}
       <div class="leg"><span><i style="background:#99CC33"></i>Normal</span><span><i style="background:#FF9901"></i>Em atenção</span><span><i style="background:#EC357D"></i>Crítico</span><span><i class="tr"></i>mediana ${demais()}</span></div></div>
       ${infoBtn(id, infoHtml)}
@@ -630,7 +651,7 @@
       ${trilho(u, med, false, 0, 1)}
       <div class="vs" style="margin-top:4px">${fmtInt(v[7])} de ${fmtInt(eleg)} acionamentos elegíveis usaram a funcionalidade antes de ligar · ${pct(v[0] ? eleg / v[0] : null)} dos acionamentos são elegíveis</div></div>
       <div class="divi"><div class="lbl2"><span class="lbl">Como o técnico usou</span><span class="lbl lsum">% dos elegíveis</span></div><div class="usos">${linhas}</div></div>
-      <div class="divi"><div class="lbl2"><span class="lbl">Usabilidade por ${unid()}</span></div>
+      <div class="divi"><div class="lbl2"><span class="lbl">Usabilidade ${porUnid()}</span></div>
       ${chartPct(r, 'usab', med)}
       <div class="leg"><span><i style="background:#99CC33"></i>Normal</span><span><i style="background:#FF9901"></i>Em atenção</span><span><i style="background:#EC357D"></i>Crítico</span><span><i class="tr"></i>mediana ${demais()}</span></div></div>
       ${infoBtn('usab', `<p>A regra: nos fluxos <b>elegíveis</b> (que têm funcionalidade no MagicTool), o técnico deve usar a ferramenta <b>antes</b> de acionar o CO. Só depois de tentar ele liga.</p><p><b>Usabilidade = usou antes de ligar ÷ acionamentos elegíveis.</b> "Usou antes" inclui a funcionalidade que travou, se ele esperou 10 minutos ou mais. Os fluxos Sem Funcionalidade não entram nesta conta.</p><p>Quanto <b>maior</b>, melhor. A cor compara com a mediana ${demais()}.</p>`)}
@@ -779,7 +800,7 @@
     bg.innerHTML = `<div class="sheet" role="dialog" aria-label="Evolução do fluxo"><div class="stop"><h3><small>${esc(cam)}</small>${esc(titulo)}</h3><button class="sx" data-x>Fechar</button></div>
       <div class="dres"><div><b>${fmtInt(a.n)}</b><span>acionamentos</span></div><div><b>${pct(a.at)}</b><span>do total</span></div><div><b class="${a.tend === 'up' ? 'c-up' : a.tend === 'dn' ? 'c-dn' : ''}">${a.dif == null ? '—' : (a.dif > 0 ? '▲' : a.dif < 0 ? '▼' : '') + ' ' + pp(a.dif)}</b><span>vs mediana</span></div></div>
       <div class="dres" style="margin-top:0"><div><b>${pct(a.res)}</b><span>resolutividade</span></div><div><b>${pct(a.ind)}</b><span>indevido</span></div><div><b>${pct(a.med)}</b><span>mediana</span></div></div>
-      <div class="lbl" style="margin:10px 0 6px">Participação no total por ${unid()} · ${esc(rotuloCurto(r.L[j]))}</div>
+      <div class="lbl" style="margin:10px 0 6px">Participação no total ${porUnid()} · ${esc(rotuloCurto(r.L[j]))}</div>
       ${chartPart(a.part, r.L, a.med)}
       <div class="leg"><span><i style="background:#EC357D"></i>subiu</span><span><i style="background:#0164C9"></i>caiu</span><span><i style="background:#b48fd3"></i>perto da mediana</span><span><i class="tr"></i>mediana ${demais()}</span></div>
       <table style="margin-top:10px"><thead><tr><th>${S.per === 'DIA' ? 'Dia' : S.per === 'SEMANA' ? 'Semana' : 'Mês'}</th><th>Acion.</th><th>% total</th><th>Resol.</th></tr></thead><tbody>
@@ -810,7 +831,7 @@
         }
         bg.innerHTML = `<div class="sheet" role="dialog"><div class="stop"><h3>Escolha o dia</h3><button class="sx" data-x>Fechar</button></div>
           <div class="calnav"><button class="a" data-m="-1" ${mi <= 0 ? 'disabled' : ''} aria-label="Mês anterior">${IC.l}</button><b>${MESES_NOME[m - 1]} de ${y}</b><button class="a" data-m="1" ${mi >= meses.length - 1 ? 'disabled' : ''} aria-label="Próximo mês">${IC.r}</button></div>
-          <div class="calg">${cel}</div><div class="hint">Só os dias que existem no arquivo podem ser escolhidos.</div></div>`;
+          <div class="calg">${cel}</div><div class="hint">${S.wd >= 0 ? `Filtro "Só ${WDP[S.wd]}" ligado: só esses dias podem ser escolhidos.` : 'Só os dias que existem no arquivo podem ser escolhidos.'}</div></div>`;
       };
       desenha();
       bg.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) { mi += +b.dataset.m; desenha(); e.stopPropagation(); } }, true);
@@ -830,17 +851,29 @@
     document.querySelectorAll('#segPer button').forEach(b => b.classList.toggle('on', b.dataset.per === S.per));
     document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.pg === S.pg));
     const L = lista(S.per);
-    $('#bLimpar').disabled = semFiltro(S.fil) && S.idx[S.per] === L.length - 1;
+    $('#bLimpar').disabled = semFiltro(S.fil) && S.wd < 0 && S.idx[S.per] === L.length - 1;
     const m = $('#main');
     const html = (S.pg === 'magic' ? pgMagic() : S.pg === 'fluxos' ? pgFluxos() : pgPainel()) + `<div class="footer">Suporte B2C Nexus v${APP_VERSION} · dados até ${fmtData(D.ref)}</div>`;
     m.classList.toggle('anima', !!anima || primeira); primeira = false;
     m.innerHTML = html;
     guardar();
   }
+  function trocaWd(w) {
+    S.menu = null;
+    if (w === S.wd) { render(); return; }
+    const atual = lista('DIA')[S.idx.DIA];
+    S.wd = w;
+    const L = lista('DIA'); let k = -1;
+    L.forEach((p, i) => { if (!atual || p.ini <= atual.ini) k = i; });
+    if (k < 0) k = L.length - 1;
+    S.idx.DIA = k; render(true);
+    if (w >= 0) toast(`Só ${WDP[w]}: comparando com as demais ${WDP[w]}`);
+  }
   function irPer(i) { const L = lista(S.per); S.idx[S.per] = Math.max(0, Math.min(L.length - 1, i)); render(); }
   // mantém o mesmo momento ao trocar Dia/Semana/Mês
   function trocaPer(novo) {
     if (novo === S.per) return;
+    if (S.wd >= 0) { const d = lista('DIA')[S.idx.DIA]; S.wd = -1; S.idx.DIA = Math.max(0, D.dias.findIndex(x => d && x.ini === d.ini)); }
     const p = lista(S.per)[S.idx[S.per]], ref = p ? p.fim < D.ref ? p.fim : D.ref : D.ref, L = lista(novo);
     let k = -1; L.forEach((x, i) => { if (x.ini <= ref) k = i; });
     if (k < 0) k = 0;
@@ -848,7 +881,7 @@
   }
   $('#segPer').addEventListener('click', e => { const b = e.target.closest('[data-per]'); if (b && D) trocaPer(b.dataset.per); });
   $('#nav').addEventListener('click', e => { const b = e.target.closest('[data-pg]'); if (!b || !D) return; S.pg = b.dataset.pg; S.menu = null; render(true); window.scrollTo(0, 0); });
-  $('#bLimpar').addEventListener('click', () => { S.fil = { ...FIL0 }; S.menu = null; for (const k of ['DIA', 'SEMANA', 'MES']) S.idx[k] = lista(k).length - 1; render(true); toast('Filtros limpos: data mais recente'); });
+  $('#bLimpar').addEventListener('click', () => { S.fil = { ...FIL0 }; S.wd = -1; S.menu = null; for (const k of ['DIA', 'SEMANA', 'MES']) S.idx[k] = lista(k).length - 1; render(true); toast('Filtros limpos: data mais recente'); });
   $('#main').addEventListener('click', e => {
     e.stopPropagation();       // o clique já foi tratado aqui (o redesenho tira o alvo da página)
     const b = e.target.closest('[data-act]'); if (!b) { if (S.menu) { S.menu = null; render(); } return; }
@@ -862,6 +895,7 @@
       case 'faixa': S.faixa = !S.faixa; render(); break;
       case 'menu': S.menu = S.menu === k ? null : k; render(); break;
       case 'fil': S.fil[k] = +b.dataset.v; S.menu = null; render(); break;
+      case 'wd': trocaWd(+b.dataset.v); break;
       case 'semfil': S.fil = { ...FIL0 }; render(); break;
       case 'gsel': S.fil[k] = S.fil[k] === +b.dataset.v ? -1 : +b.dataset.v; render(); toast(S.fil[k] >= 0 ? `Filtro: ${D.V[k][S.fil[k]]}` : 'Filtro retirado'); break;
       case 'gtab': S.gTab = k; render(); break;

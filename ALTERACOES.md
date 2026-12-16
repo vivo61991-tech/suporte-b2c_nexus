@@ -2,6 +2,12 @@
 
 Lista acumulada de todas as versões, da mais nova para a mais antiga.
 
+## 1.1.0 — filtro por dia da semana
+**Geral (visão por Dia, nas três páginas)**
+- Novo seletor ao lado da data: **Todos os dias / Só segundas … Só domingos**, igual ao do PWA Dependência de Campo (pedido: comparar só os mesmos dias da semana, já que domingo e segunda têm volumes muito diferentes).
+- Com o filtro ligado, a data, as setas, o calendário, os gráficos e a tabela mostram só aquele dia da semana; a variação passa a ser contra o mesmo dia da semana anterior e a cor compara com a mediana das demais segundas (terças etc.). Nos desvios de fluxo, a comparação também é só com o mesmo dia da semana.
+- Ao ligar o filtro, a data fica no dia escolhido (ou no mais próximo antes dele). Trocar para Semana ou Mês, ou tocar em Limpar filtros, tira o filtro.
+
 ## 1.0.0 — primeira versão
 **Geral**
 - App novo no modelo do PWA Dependência de Campo: Dia, Semana e Mês, data navegável (‹ ›, calendário, arrastar o cartão, setas do teclado) e filtros de CO, Rede, Produto e Tipo de OS que valem para o app inteiro.
