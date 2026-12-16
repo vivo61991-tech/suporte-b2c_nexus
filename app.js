@@ -2,7 +2,7 @@
    Dados: data.zip (data.txt do SELECT select_pwa_suporte_nexus_dia_mes.sql, separado por tabulação) */
 (function () {
   'use strict';
-  const APP_VERSION = '1.2.3';
+  const APP_VERSION = '1.2.4';
   window.SNexus = { versao: APP_VERSION };
   const $ = s => document.querySelector(s);
 
@@ -698,7 +698,7 @@
   function cardUsab(r) {
     const I = IND.usab, j = S.idx[S.per], v = vet(r, j), vals = serie(r, 'usab'), u = vals[j], med = medDemais(vals, r.L, j), st = sta(u, med, false);
     const eleg = v[6];
-    const usos = USOS.map((x, k) => ({ k, q: v[7 + k] }));
+    const usos = USOS.map((x, k) => ({ k, q: v[7 + k] })).sort((a, b) => b.q - a.q || a.k - b.k);   // do maior volume para o menor
     const linhas = usos.map(x => `<div class="uso"><div class="gt"><b><i style="background:${USO_COR[x.k]}"></i>${USO_NOME[x.k]}</b><span class="gv">${fmtInt(x.q)} <small style="display:inline;color:var(--ink3)">· ${pct(eleg ? x.q / eleg : null)}</small></span></div><div class="gtr"><i style="width:${eleg ? x.q / eleg * 100 : 0}%;background:${USO_COR[x.k]}"></i></div></div>`).join('');
     return `<div class="card" id="cUsab">
       ${navBar()}${capsulas()}

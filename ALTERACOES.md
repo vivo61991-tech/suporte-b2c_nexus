@@ -2,6 +2,9 @@
 
 Lista acumulada de todas as versões, da mais nova para a mais antiga.
 
+## 1.2.4 — Como o técnico usou
+- **MagicTool › Como o técnico usou:** as situações (usou antes de ligar, não usou, não aguardou o tempo mínimo etc.) agora aparecem do **maior volume para o menor**, no período e filtros escolhidos. Cada uma mantém a sua cor.
+
 ## 1.2.3 — Não identificado sempre por último
 - Em todas as listas, **Não identificado** fica sempre por último, mesmo quando o número dele é maior: Por grupo, opções dos filtros, Por funcionalidade e árvore de Fluxos. No quadro Por fluxo ele vai para dentro de **Outros** (e é o último ao abrir), porque o Outros continua sendo a última linha.
 
