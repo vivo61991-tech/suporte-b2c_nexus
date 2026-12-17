@@ -2,7 +2,7 @@
    Dados: data.zip (data.txt do SELECT select_pwa_suporte_nexus_dia_mes.sql, separado por tabulação) */
 (function () {
   'use strict';
-  const APP_VERSION = '1.3.0';
+  const APP_VERSION = '1.3.1';
   window.SNexus = { versao: APP_VERSION };
   const $ = s => document.querySelector(s);
 
@@ -278,8 +278,8 @@
   const FIL0 = { CO: -1, REDE: -1, PRODUTO: -1, TIPO_OS: -1 };
   const FIL_NOME = { CO: 'CO', REDE: 'Rede', PRODUTO: 'Produto', TIPO_OS: 'Tipo OS' };
   const S = { pg: 'painel', per: 'MES', idx: { DIA: -1, SEMANA: -1, MES: -1 }, fil: { ...FIL0 }, wd: -1, menu: null, info: new Set(), gTab: 'CO', gMet: 'vol', fxTab: 'DEFEITO', fxMet: 'vol', fxOutros: false, aberto: new Set(), dTab: 'up', fOrd: 'vol', faixa: false, tabTodos: false };
-  try { const s = JSON.parse(localStorage.getItem('sn-estado') || '{}'); if (['painel', 'magic', 'fluxos'].includes(s.pg)) S.pg = s.pg; } catch (e) { /* sem armazenamento */ }
-  const guardar = () => { try { localStorage.setItem('sn-estado', JSON.stringify({ pg: S.pg })); } catch (e) { /* ignora */ } };
+  // o app sempre abre no Painel, na visão por Mês: nada da sessão anterior é lembrado
+  try { localStorage.removeItem('sn-estado'); } catch (e) { /* sem armazenamento */ }
 
   // grupos com conta própria (lista "por grupo" e por funcionalidade)
   const GRUPOS = ['CO', 'PRODUTO', 'REDE', 'TIPO_OS', 'FUNCIONALIDADE'];
@@ -926,7 +926,6 @@
     const html = (S.pg === 'magic' ? pgMagic() : S.pg === 'fluxos' ? pgFluxos() : pgPainel()) + `<div class="footer">Suporte B2C Nexus v${APP_VERSION} · dados até ${fmtData(D.ref)}</div>`;
     m.classList.toggle('anima', !!anima || primeira); primeira = false;
     m.innerHTML = html;
-    guardar();
   }
   function trocaWd(w) {
     S.menu = null;

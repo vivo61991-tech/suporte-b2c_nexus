@@ -2,6 +2,9 @@
 
 Lista acumulada de todas as versões, da mais nova para a mais antiga.
 
+## 1.3.1 — abre sempre no Painel
+- O app sempre abre na página **Painel** (antes voltava para a última página usada). Continua abrindo na visão por **Mês**.
+
 ## 1.3.0 — Acionamento Centro de Gerência
 **Painel**
 - Novo cartão **Acionamento Centro de Gerência**, no mesmo padrão de Acionamento indevido e Resolutividade: % de atendimentos em que o operador acionou o CG (ID_GPS preenchido) sobre o total, situação pela mediana dos demais períodos, gráfico por período e totais (pedido: acompanhar quantos atendimentos precisaram do Centro de Gerência).
