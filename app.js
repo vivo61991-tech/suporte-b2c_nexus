@@ -2,7 +2,7 @@
    Dados: data.zip (data.txt do SELECT select_pwa_suporte_nexus_dia_mes.sql, separado por tabulação) */
 (function () {
   'use strict';
-  const APP_VERSION = '1.3.2';
+  const APP_VERSION = '1.3.3';
   window.SNexus = { versao: APP_VERSION };
   const $ = s => document.querySelector(s);
 
@@ -370,10 +370,10 @@
   // ---------------- Indicadores ----------------
   // maior: true = quanto maior, pior (ex.: % indevido)
   const IND = {
-    indev: { nome: '% Indevido', curto: 'Indevido', maior: true, f: v => v[1] + v[2] > 0 ? v[2] / (v[1] + v[2]) : null, base: v => v[1] + v[2], baseNome: 'devidos + indevidos' },
-    resol: { nome: 'Resolutividade', curto: 'Resolutiv.', maior: false, f: v => v[0] > 0 ? v[5] / v[0] : null, base: v => v[0], baseNome: 'acionamentos' },
-    usab: { nome: 'Usabilidade do MagicTool', curto: 'Usabilidade', maior: false, f: v => v[6] > 0 ? v[7] / v[6] : null, base: v => v[6], baseNome: 'acionamentos elegíveis' },
-    cg: { nome: 'Acionamento do Centro de Gerência', curto: 'CG', maior: true, f: v => D && D.temCG && v[0] > 0 ? v[20] / v[0] : null, base: v => v[0], baseNome: 'acionamentos' }
+    indev: { nome: '% Indevido', curto: 'Indevido', maior: true, f: v => v[1] + v[2] > 0 ? v[2] / (v[1] + v[2]) : null, base: v => v[2], baseNome: 'acionamentos indevidos' },
+    resol: { nome: 'Resolutividade', curto: 'Resolutiv.', maior: false, f: v => v[0] > 0 ? v[5] / v[0] : null, base: v => v[5], baseNome: 'acionamentos resolvidos' },
+    usab: { nome: 'Usabilidade do MagicTool', curto: 'Usabilidade', maior: false, f: v => v[6] > 0 ? v[7] / v[6] : null, base: v => v[7], baseNome: 'usaram antes de ligar' },
+    cg: { nome: 'Acionamento do Centro de Gerência', curto: 'CG', maior: true, f: v => D && D.temCG && v[0] > 0 ? v[20] / v[0] : null, base: v => v[20], baseNome: 'acionaram o Centro de Gerência' }
   };
   function mediana(a) { const s = a.filter(x => x != null && isFinite(x)).sort((x, y) => x - y); if (!s.length) return null; const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
   // mediana dos demais períodos (sem o próprio e, se houver o bastante, sem os parciais)
@@ -461,7 +461,7 @@
       s += `<text x="${g.cx(c)}" y="${y - 5}" text-anchor="middle" font-size="10" font-weight="${ini + c === j ? 800 : 700}" fill="#1f1530" ${halo}>${ppc(v)}</text>`;
     });
     if (med != null) { const y = Y(med); s += `<line x1="0" x2="${PW}" y1="${y}" y2="${y}" stroke="#3a2d4a" stroke-width="1.4" stroke-dasharray="5 4"/>`; }
-    // volume (base da conta) embaixo de cada barra
+    // quantidade do próprio indicador (o numerador do %) embaixo de cada barra
     for (let c = 0; c < k; c++) { const b = I.base(vet(r, ini + c)); s += `<text x="${g.cx(c)}" y="${H + 13}" text-anchor="middle" font-size="9.5" font-weight="${ini + c === j ? 800 : 650}" fill="#1f1530">${fmtInt(b)}</text>`; }
     return s + eixoX(r.L, ini, k, g, H, j, OFF) + toques(ini, k, g, H, OFF) + '</svg>';
   }
@@ -586,7 +586,7 @@
       <div class="divi"><div class="lbl2"><span class="lbl">${esc(I.nome)} ${porUnid()}</span></div>
       ${chartPct(r, ind, med)}
       <div class="leg"><span><i style="background:#99CC33"></i>Normal</span><span><i style="background:#FF9901"></i>Em atenção</span><span><i style="background:#EC357D"></i>Crítico</span><span><i class="tr"></i>mediana ${demais()}</span></div>
-      <div class="hint" style="margin-top:4px">Número embaixo da barra: volume (${esc(I.baseNome)}).</div></div>
+      <div class="hint" style="margin-top:4px">Número embaixo da barra: quantidade (${esc(I.baseNome)}).</div></div>
       ${infoBtn(id, infoHtml)}
     </div>`;
   }
@@ -727,7 +727,7 @@
       <div class="divi"><div class="lbl2"><span class="lbl">Usabilidade ${porUnid()}</span></div>
       ${chartPct(r, 'usab', med)}
       <div class="leg"><span><i style="background:#99CC33"></i>Normal</span><span><i style="background:#FF9901"></i>Em atenção</span><span><i style="background:#EC357D"></i>Crítico</span><span><i class="tr"></i>mediana ${demais()}</span></div>
-      <div class="hint" style="margin-top:4px">Número embaixo da barra: volume (acionamentos elegíveis).</div></div>
+      <div class="hint" style="margin-top:4px">Número embaixo da barra: quantidade (usaram antes de ligar).</div></div>
       ${infoBtn('usab', `<p>A regra: nos fluxos <b>elegíveis</b> (que têm funcionalidade no MagicTool), o técnico deve usar a ferramenta <b>antes</b> de acionar o CO. Só depois de tentar ele liga.</p><p><b>Usabilidade = usou antes de ligar ÷ acionamentos elegíveis.</b> "Usou antes" inclui a funcionalidade que travou, se ele esperou 10 minutos ou mais. Os fluxos Sem Funcionalidade não entram nesta conta.</p><p>Quanto <b>maior</b>, melhor. A cor compara com a mediana ${demais()}.</p>`)}
     </div>`;
   }

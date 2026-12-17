@@ -2,6 +2,9 @@
 
 Lista acumulada de todas as versões, da mais nova para a mais antiga.
 
+## 1.3.3 — quantidade do próprio indicador embaixo das barras
+- O número embaixo de cada barra passou a ser a **quantidade do próprio indicador**, e não mais o total (pedido do Fabio): **indevidos** no Acionamento indevido, **resolvidos** na Resolutividade, **acionaram o CG** no Centro de Gerência e **usaram antes de ligar** na Usabilidade do MagicTool.
+
 ## 1.3.2 — volume na base dos gráficos
 - **Painel:** os gráficos de barra de **Acionamento indevido**, **Resolutividade** e **Acionamento Centro de Gerência** mostram o **volume** embaixo de cada barra, como no PWA Dependência de Campo. O volume é a base da conta: devidos + indevidos no % Indevido; total de acionamentos na Resolutividade e no Centro de Gerência. Uma linha abaixo da legenda explica qual é.
 - **MagicTool:** o gráfico da Usabilidade ganhou o mesmo volume (acionamentos elegíveis), por usar o mesmo modelo de gráfico.
