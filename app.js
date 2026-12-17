@@ -2,7 +2,7 @@
    Dados: data.zip (data.txt do SELECT select_pwa_suporte_nexus_dia_mes.sql, separado por tabulação) */
 (function () {
   'use strict';
-  const APP_VERSION = '1.2.7';
+  const APP_VERSION = '1.3.0';
   window.SNexus = { versao: APP_VERSION };
   const $ = s => document.querySelector(s);
 
@@ -111,7 +111,8 @@
     };
     const N = lin.length;
     const C = {}; CAMPOS.forEach(c => { C[c] = new Uint16Array(N); });
-    const RT = new Uint8Array(N), RD = new Uint16Array(N), Q = new Uint32Array(N), QD = new Uint8Array(N);
+    const RT = new Uint8Array(N), RD = new Uint16Array(N), Q = new Uint32Array(N), QD = new Uint8Array(N), CGQ = new Uint32Array(N);
+    const temCG = 'CG' in ix;   // coluna opcional: atendimentos que acionaram o Centro de Gerência (ID_GPS preenchido)
     const dmap = new Map(), dstr = [];
     let n = 0;
     for (let i = 1; i < N; i++) {
@@ -124,9 +125,11 @@
       if (!Number.isInteger(q) || q < 0) { err(`Linha ${i + 1}: QTD_ATENDIMENTOS "${f[ix.QTD_ATENDIMENTOS] || ''}" não é número inteiro`); continue; }
       const qd = Number((f[ix.QUANTIDADE_DIAS] || '').trim());
       if (!Number.isInteger(qd) || qd < 1 || qd > 31) { err(`Linha ${i + 1}: QUANTIDADE_DIAS "${f[ix.QUANTIDADE_DIAS] || ''}" inválida`); continue; }
+      let cg = 0;
+      if (temCG) { cg = Number((f[ix.CG] || '0').trim().replace(/\./g, '') || 0); if (!Number.isInteger(cg) || cg < 0 || cg > q) { err(`Linha ${i + 1}: CG "${f[ix.CG] || ''}" inválido (deve ser inteiro entre 0 e QTD_ATENDIMENTOS)`); continue; } }
       const ds = (f[ix.DATA] || '').trim().split(/[ T]/)[0];
       let dk = dmap.get(ds); if (dk === undefined) { dk = dstr.length; dmap.set(ds, dk); dstr.push(ds); }
-      RT[n] = per === 'MES' ? 1 : 0; RD[n] = dk; Q[n] = q; QD[n] = qd;
+      RT[n] = per === 'MES' ? 1 : 0; RD[n] = dk; Q[n] = q; QD[n] = qd; CGQ[n] = cg;
       for (const c of CAMPOS) C[c][n] = cod(c, c in ix ? f[ix[c]] : '');
       n++;
     }
@@ -246,7 +249,7 @@
     if (semLog.length) avisos.push(`Log do MagicTool parece não ter sido carregado em ${semLog.map(fmtData).join(', ')}: quase nenhum uso registrado, então quase todos os elegíveis aparecem como indevidos. Confira a carga do log antes de usar esses dias.`);
     const ref = [dias.length ? dias[dias.length - 1].fim : '', meses.length ? meses[meses.length - 1].fim : ''].sort().pop();
     let totMes = 0; for (let i = 0; i < n; i++) if (RT[i] === 1) totMes += Q[i];
-    return { n, C, RT, RP, Q, TC, UC, RS, FLW, FD, FP, FS, V, dias, meses, ref, avisos, linhas: n, totMes, formatoData: mdy ? 'mês/dia/ano' : 'dia/mês/ano' };
+    return { n, C, RT, RP, Q, CGQ, temCG, TC, UC, RS, FLW, FD, FP, FS, V, dias, meses, ref, avisos, linhas: n, totMes, formatoData: mdy ? 'mês/dia/ano' : 'dia/mês/ano' };
   }
 
   // ---------------- Cópia no aparelho (IndexedDB) ----------------
@@ -283,7 +286,7 @@
   const GS = 6;               // por valor: total, devido, indevido, resolvidos, elegíveis, usou a tempo
   let GOFF = {}, VL = 0, SEMANAS = null, CACHE = new Map(), TOT = null;
   // vetor de cada período: 0 total · 1-4 tipos · 5 resolvidos · 6 elegíveis · 7-11 usos · 12-15 tipos dos elegíveis · 16-19 tipos dos sem funcionalidade
-  const NB = 20;
+  const NB = 21;             // 20 = acionaram o Centro de Gerência
   const FS = 4;              // por fluxo e período: total, resolvidos, indevidos, devidos
   function setD(d) {
     D = d; CACHE = new Map(); SEMANAS = null;
@@ -338,7 +341,7 @@
     } else {
       const L = per === 'MES' ? D.meses : D.dias, nP = L.length, tipo = per === 'MES' ? 1 : 0, nF = D.FD.length;
       const V = new Float64Array(nP * VL), FL = new Float64Array(nF * nP * FS);
-      const { C, RT, RP, Q, TC, UC, RS, FLW } = D;
+      const { C, RT, RP, Q, CGQ, TC, UC, RS, FLW } = D;
       const fc = Object.keys(FIL0).filter(k => f[k] >= 0).map(k => [C[k], f[k]]);
       const gc = GRUPOS.map(g => [C[g], GOFF[g]]);
       for (let i = 0; i < D.n; i++) {
@@ -346,7 +349,7 @@
         let ok = true; for (const [col, v] of fc) if (col[i] !== v) { ok = false; break; }
         if (!ok) continue;
         const p = RP[i], q = Q[i], b = p * VL, t = TC[i], u = UC[i], rs = RS[i];
-        V[b] += q; if (t < 4) V[b + 1 + t] += q;
+        V[b] += q; if (t < 4) V[b + 1 + t] += q; V[b + 20] += CGQ[i];
         if (rs) V[b + 5] += q;
         if (u >= 0) { V[b + 6] += q; V[b + 7 + u] += q; if (t < 4) V[b + 12 + t] += q; } else if (t < 4) V[b + 16 + t] += q;
         for (const [col, off] of gc) {
@@ -369,7 +372,8 @@
   const IND = {
     indev: { nome: '% Indevido', curto: 'Indevido', maior: true, f: v => v[1] + v[2] > 0 ? v[2] / (v[1] + v[2]) : null },
     resol: { nome: 'Resolutividade', curto: 'Resolutiv.', maior: false, f: v => v[0] > 0 ? v[5] / v[0] : null },
-    usab: { nome: 'Usabilidade do MagicTool', curto: 'Usabilidade', maior: false, f: v => v[6] > 0 ? v[7] / v[6] : null }
+    usab: { nome: 'Usabilidade do MagicTool', curto: 'Usabilidade', maior: false, f: v => v[6] > 0 ? v[7] / v[6] : null },
+    cg: { nome: 'Acionamento do Centro de Gerência', curto: 'CG', maior: true, f: v => D && D.temCG && v[0] > 0 ? v[20] / v[0] : null }
   };
   function mediana(a) { const s = a.filter(x => x != null && isFinite(x)).sort((x, y) => x - y); if (!s.length) return null; const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
   // mediana dos demais períodos (sem o próprio e, se houver o bastante, sem os parciais)
@@ -447,7 +451,7 @@
     const hi = Math.min(1, top + (top - lo) * .12), Y = v => H - (v - lo) / (hi - lo || 1) * (H - T);
     let s = `<svg class="chart" viewBox="0 0 ${W} ${H + 36}" role="img" aria-label="${esc(I.nome)} por ${unid()}">${hach('hP' + ind)}${fundoSel(ini, k, g, H, j)}`;
     const st = passo(hi - lo, 4);
-    for (let v = Math.ceil(lo / st) * st; v <= hi + 1e-9; v += st) { const y = Y(v); s += `<line x1="0" x2="${PW}" y1="${y}" y2="${y}" stroke="#eee8f4"/><text x="${PW + 6}" y="${y + 3.5}" font-size="9.5" fill="#9a90a8">${Math.round(v * 100)}%</text>`; }
+    for (let v = Math.ceil(lo / st) * st; v <= hi + 1e-9; v += st) { const y = Y(v); s += `<line x1="0" x2="${PW}" y1="${y}" y2="${y}" stroke="#eee8f4"/><text x="${PW + 6}" y="${y + 3.5}" font-size="9.5" fill="#9a90a8">${(v * 100).toLocaleString('pt-BR', { maximumFractionDigits: st < 0.01 ? 1 : 0 })}%</text>`; }
     vals.forEach((v, c) => {
       if (v == null) return;
       const p = r.L[ini + c], cor = COR[sta(v, med, I.maior)], y = Y(Math.max(lo, v)), x = g.cx(c) - g.bw / 2;
@@ -568,13 +572,13 @@
       ${infoBtn('acion', `<p><b>Devido:</b> o técnico precisava do CO. <b>Indevido:</b> o técnico poderia ter resolvido sem ligar (não usou o MagicTool quando devia, ou foi um processo de campo). <b>Improdutivo:</b> queda de ligação sem funcionalidade. <b>Indefinido:</b> o atendente não concluiu o registro.</p><p>Nos fluxos com funcionalidade no MagicTool, devido ou indevido vem da regra do MagicTool. Nos fluxos <b>Sem Funcionalidade</b>, vale a classificação do próprio atendente.</p><p>${S.per === 'DIA' ? '' : 'Períodos parciais aparecem hachurados; a variação usa a média por dia. '}Toque numa coluna para ir àquele ${unid()}.</p>`)}
     </div>`;
   }
-  function cardIndicador(r, ind, id, titulo, extra, infoHtml) {
+  function cardIndicador(r, ind, id, titulo, extra, infoHtml, hi = 1) {
     const I = IND[ind], j = S.idx[S.per], vals = serie(r, ind), v = vals[j], med = medDemais(vals, r.L, j), st = sta(v, med, I.maior);
     return `<div class="card" id="${id}">
       <div class="ch"><h2>${titulo} <small>· ${esc(rotuloCurto(r.L[j]))}</small></h2></div>
       <div class="hero"><span class="big md num">${pct(v)}</span><span class="pill ${st}">${STXT[st]}</span></div>
       ${comparacao(v, j > 0 ? vals[j - 1] : null, med, I.maior)}
-      ${trilho(v, med, I.maior, 0, 1)}
+      ${trilho(v, med, I.maior, 0, hi)}
       ${extra || ''}
       <div class="divi"><div class="lbl2"><span class="lbl">${esc(I.nome)} ${porUnid()}</span></div>
       ${chartPct(r, ind, med)}
@@ -593,6 +597,14 @@
     const extra = `<div class="stats"><div class="st"><div class="k">Resolvidos</div><div class="v">${fmtInt(v[5])}</div></div><div class="st"><div class="k">Rechamou</div><div class="v">${fmtInt(v[0] - v[5])}</div></div><div class="st"><div class="k">Acionamentos</div><div class="v">${fmtInt(v[0])}</div></div></div>`;
     return cardIndicador(r, 'resol', 'cResol', 'Resolutividade', extra,
       `<p><b>Resolutividade = atendimentos resolvidos ÷ total de acionamentos</b> (campo RESOLUÇÃO: Resolvido ou Rechamou).</p><p>Quanto <b>maior</b>, melhor. A cor compara com a mediana ${demais()}: até 10% abaixo é <b>Em atenção</b>; mais que isso, <b>Crítico</b>.</p>`);
+  }
+  function cardCG(r) {
+    const j = S.idx[S.per], v = vet(r, j), vals = serie(r, 'cg'), med = medDemais(vals, r.L, j);
+    const topo = Math.max(med || 0, ...vals.filter(x => x != null), 0.01) * 1.25;
+    const hi = Math.min(1, Math.ceil(topo * 100) / 100);       // escala da barra: percentuais baixos ficam visíveis
+    const extra = `<div class="stats"><div class="st"><div class="k">Acionaram o CG</div><div class="v">${fmtInt(v[20])}</div></div><div class="st"><div class="k">Sem CG</div><div class="v">${fmtInt(v[0] - v[20])}</div></div><div class="st"><div class="k">Acionamentos</div><div class="v">${fmtInt(v[0])}</div></div></div>`;
+    return cardIndicador(r, 'cg', 'cCG', 'Acionamento Centro de Gerência', extra,
+      `<p><b>% CG = atendimentos em que o operador acionou o Centro de Gerência ÷ total de acionamentos.</b> Conta como acionamento do CG quando o ID_GPS foi preenchido.</p><p>Quanto <b>menor</b>, melhor. A cor compara com a mediana ${demais()}: até 10% acima é <b>Em atenção</b>; mais que isso (muito acima da mediana), <b>Crítico</b>.</p>`, hi);
   }
   const GTAB = [['CO', 'CO'], ['PRODUTO', 'Produto'], ['REDE', 'Rede'], ['TIPO_OS', 'Tipo de OS']];
   const GMET = [['vol', 'Acionamentos'], ['resol', 'Resolutividade'], ['indev', '% Indevido']];
@@ -691,7 +703,7 @@
   }
   function pgPainel() {
     const r = calc(S.per);
-    return faixa() + cardAcionamentos(r) + cardIndevido(r) + cardResol(r) + cardGrupos(r) + cardFluxo(r) + cardTabela(r);
+    return faixa() + cardAcionamentos(r) + cardIndevido(r) + cardResol(r) + (D.temCG ? cardCG(r) : '') + cardGrupos(r) + cardFluxo(r) + cardTabela(r);
   }
 
   // ---------------- Página: MagicTool ----------------

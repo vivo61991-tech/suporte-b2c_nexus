@@ -2,6 +2,14 @@
 
 Lista acumulada de todas as versões, da mais nova para a mais antiga.
 
+## 1.3.0 — Acionamento Centro de Gerência
+**Painel**
+- Novo cartão **Acionamento Centro de Gerência**, no mesmo padrão de Acionamento indevido e Resolutividade: % de atendimentos em que o operador acionou o CG (ID_GPS preenchido) sobre o total, situação pela mediana dos demais períodos, gráfico por período e totais (pedido: acompanhar quantos atendimentos precisaram do Centro de Gerência).
+- Quanto **maior**, pior: até 10% acima da mediana é Em atenção; muito acima, **Crítico**.
+
+**Dados**
+- O SELECT ganhou a coluna **CG** (quantos atendimentos da linha acionaram o Centro de Gerência). O `data.zip` foi trocado pela extração nova (`data2.zip`, que já tem a coluna). Se um arquivo vier sem a coluna CG, o app abre normalmente e só não mostra o cartão.
+
 ## 1.2.7 — Fluxos: verde no lugar do azul
 - **Fluxos:** o que **caiu** em relação à mediana passa a aparecer em **verde** (nosso #99CC33) em vez de azul: aba "Caíram" dos desvios, percentuais e variações da árvore, gráfico e legenda da evolução do fluxo. O que subiu continua rosa.
 

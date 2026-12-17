@@ -16,6 +16,7 @@ A data pode vir como dia/mês/ano ou mês/dia/ano: o app descobre sozinho (nas l
 ## Colunas
 - **Obrigatórias:** `PERIODO` (DATA ou MES), `DATA`, `QUANTIDADE_DIAS`, `DEFEITO`, `PROBLEMA`, `SOLUCAO`, `FUNCIONALIDADE`, `FUNCIONALIDADE_MAGIC`, `TIPO`, `RESOLUCAO`, `QTD_ATENDIMENTOS`.
 - **Filtros:** `CO`, `REDE`, `PRODUTO`, `TIPO_OS`.
+- **Opcional:** `CG` (inteiro entre 0 e QTD_ATENDIMENTOS). Sem ela, o cartão do Centro de Gerência não aparece.
 - Valores escritos de jeitos diferentes viram um só (ex.: `DEFEITO` e `Defeito`). Vazio, `null` e `NONE` aparecem como **Não identificado**. No CO, o que não for sigla (ex.: nome de cidade, falha de cadastro) também entra em Não identificado.
 
 ## Indicadores
@@ -24,6 +25,7 @@ A data pode vir como dia/mês/ano ou mês/dia/ano: o app descobre sozinho (nas l
 | Acionamentos | soma de `QTD_ATENDIMENTOS`, separada em Devido, Indevido, Improdutivo e Indefinido (`TIPO`) | — |
 | % Indevido | indevidos ÷ (devidos + indevidos). Improdutivo e indefinido ficam fora | menor |
 | Resolutividade | `RESOLUCAO` = Resolvido ÷ total de acionamentos | maior |
+| % Centro de Gerência | `CG` ÷ total de acionamentos (CG = atendimentos com ID_GPS preenchido) | menor |
 | Usabilidade do MagicTool | `FUNCIONALIDADE_MAGIC` = Sim ÷ acionamentos **elegíveis** (fluxos com funcionalidade; Sem Funcionalidade fica fora) | maior |
 | Desvio de fluxo | participação do fluxo Defeito › Problema › Solução no total do período, comparada com a mediana dos demais períodos | — |
 
@@ -38,7 +40,7 @@ A data pode vir como dia/mês/ano ou mês/dia/ano: o app descobre sozinho (nas l
 - **Só avisa:** dia faltando, soma dos dias diferente da linha do mês (quando o mês inteiro está na visão por dia), dia em que o log do MagicTool parece não ter sido carregado (muitos elegíveis e quase nenhum uso).
 
 ## Páginas
-- **Painel:** acionamentos (devido, indevido, improdutivo, indefinido), % indevido, resolutividade, comparação por grupo (CO, Produto, Rede, Tipo de OS), **por fluxo** (Defeito, Problema ou Solução: os 7 primeiros e o restante somado em Outros, que abre a lista completa) e tabela dos períodos.
+- **Painel:** acionamentos (devido, indevido, improdutivo, indefinido), % indevido, resolutividade, acionamento do Centro de Gerência, comparação por grupo (CO, Produto, Rede, Tipo de OS), **por fluxo** (Defeito, Problema ou Solução: os 7 primeiros e o restante somado em Outros, que abre a lista completa) e tabela dos períodos.
 - **MagicTool:** usabilidade nos fluxos elegíveis, como o técnico usou a ferramenta, quem define o acionamento (regra do MagicTool × atendente nos fluxos Sem Funcionalidade) e usabilidade por funcionalidade.
 - **Fluxos:** desvios (fluxos que subiram ou caíram) e a árvore Defeito › Problema › Solução com participação, mediana, resolutividade e % indevido; toque num fluxo para ver a evolução.
 
