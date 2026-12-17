@@ -2,7 +2,7 @@
    Dados: data.zip (data.txt do SELECT select_pwa_suporte_nexus_dia_mes.sql, separado por tabulação) */
 (function () {
   'use strict';
-  const APP_VERSION = '1.2.6';
+  const APP_VERSION = '1.2.7';
   window.SNexus = { versao: APP_VERSION };
   const $ = s => document.querySelector(s);
 
@@ -465,7 +465,7 @@
     let s = `<svg class="chart" viewBox="0 0 ${W} ${H + 36}" role="img" aria-label="Participação do fluxo por ${unid()}">${hach('hF')}${fundoSel(ini, k, g, H, j)}`;
     w.forEach((v, c) => {
       if (v == null) return; const y = Y(v), x = g.cx(c) - g.bw / 2, p = L[ini + c];
-      const rel = med ? (v - med) / med : 0, cor = rel > DESVIO ? '#EC357D' : rel < -DESVIO ? '#0164C9' : '#b48fd3';
+      const rel = med ? (v - med) / med : 0, cor = rel > DESVIO ? '#EC357D' : rel < -DESVIO ? '#99CC33' : '#b48fd3';
       s += `<rect class="bar" x="${x}" y="${y}" width="${g.bw}" height="${Math.max(1, H - y)}" rx="4" fill="${cor}"/>`;
       if (p.parcial) s += `<rect x="${x}" y="${y}" width="${g.bw}" height="${Math.max(1, H - y)}" rx="4" fill="url(#hF)"/>`;
       s += `<text x="${g.cx(c)}" y="${y - 5}" text-anchor="middle" font-size="10" font-weight="700" fill="#1f1530" ${halo}>${ppc(v)}</text>`;
@@ -836,7 +836,7 @@
       <div class="ford"><div class="seg mini"><button data-act="ford" data-k="vol" class="${S.fOrd === 'vol' ? 'on' : ''}">Maior volume</button><button data-act="ford" data-k="var" class="${S.fOrd === 'var' ? 'on' : ''}">Maior variação</button></div></div>
       <div class="fcab"><span></span><span>Defeito › Problema › Solução</span><span>% do total</span></div>
       ${h || '<div class="vazio2">Sem acionamentos neste período.</div>'}
-      ${infoBtn('arv', `<p>Abra cada <b>defeito</b> para ver os <b>problemas</b> e, dentro deles, as <b>soluções</b>. O número ao lado do nome é a quantidade de acionamentos; à direita, a participação no total do ${unid()} e a diferença para a mediana ${demais()}.</p><p><b class="c-up">Rosa</b>: subiu mais de ${Math.round(DESVIO * 100)}% · <b class="c-dn">Azul</b>: caiu mais de ${Math.round(DESVIO * 100)}% (só com ${POUCO} acionamentos ou mais). A barra mostra a participação e o traço preto, a mediana. Toque no nome para ver a evolução.</p>`)}
+      ${infoBtn('arv', `<p>Abra cada <b>defeito</b> para ver os <b>problemas</b> e, dentro deles, as <b>soluções</b>. O número ao lado do nome é a quantidade de acionamentos; à direita, a participação no total do ${unid()} e a diferença para a mediana ${demais()}.</p><p><b class="c-up">Rosa</b>: subiu mais de ${Math.round(DESVIO * 100)}% · <b class="c-dn">Verde</b>: caiu mais de ${Math.round(DESVIO * 100)}% (só com ${POUCO} acionamentos ou mais). A barra mostra a participação e o traço preto, a mediana. Toque no nome para ver a evolução.</p>`)}
     </div>`;
   }
   function pgFluxos() {
@@ -860,7 +860,7 @@
       <div class="dres" style="margin-top:0"><div><b>${pct(a.res)}</b><span>resolutividade</span></div><div><b>${pct(a.ind)}</b><span>indevido</span></div><div><b>${pct(a.med)}</b><span>mediana</span></div></div>
       <div class="lbl" style="margin:10px 0 6px">Participação no total ${porUnid()} · ${esc(rotuloCurto(r.L[j]))}</div>
       ${chartPart(a.part, r.L, a.med)}
-      <div class="leg"><span><i style="background:#EC357D"></i>subiu</span><span><i style="background:#0164C9"></i>caiu</span><span><i style="background:#b48fd3"></i>perto da mediana</span><span><i class="tr"></i>mediana ${demais()}</span></div>
+      <div class="leg"><span><i style="background:#EC357D"></i>subiu</span><span><i style="background:#99CC33"></i>caiu</span><span><i style="background:#b48fd3"></i>perto da mediana</span><span><i class="tr"></i>mediana ${demais()}</span></div>
       <table style="margin-top:10px"><thead><tr><th>${S.per === 'DIA' ? 'Dia' : S.per === 'SEMANA' ? 'Semana' : 'Mês'}</th><th>Acion.</th><th>% total</th><th>Resol.</th></tr></thead><tbody>
       ${r.L.map((p, i) => i).reverse().slice(0, 14).map(i => `<tr class="${i === j ? 'sel' : ''}" style="cursor:default"><td>${esc(rotuloCurto(r.L[i]))}</td><td>${fmtInt(s[i * FS])}</td><td>${pct(a.part[i])}</td><td>${s[i * FS] ? pct(s[i * FS + 1] / s[i * FS]) : '—'}</td></tr>`).join('')}
       </tbody></table></div>`;

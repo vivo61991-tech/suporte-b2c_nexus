@@ -2,6 +2,9 @@
 
 Lista acumulada de todas as versões, da mais nova para a mais antiga.
 
+## 1.2.7 — Fluxos: verde no lugar do azul
+- **Fluxos:** o que **caiu** em relação à mediana passa a aparecer em **verde** (nosso #99CC33) em vez de azul: aba "Caíram" dos desvios, percentuais e variações da árvore, gráfico e legenda da evolução do fluxo. O que subiu continua rosa.
+
 ## 1.2.6 — representatividade em "Quem define o acionamento"
 - **MagicTool › Quem define o acionamento:** ao lado do nome de cada cartão (Fluxos elegíveis e Sem Funcionalidade) aparece o **percentual do total de acionamentos** que ele representa no período; os dois somam 100% (pedido: saber quanto cada um pesa em volume).
 

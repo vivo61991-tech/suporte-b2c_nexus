@@ -3,7 +3,6 @@
   --p50:#f6f1fa; --p100:#ebe0f4; --p200:#d5bfe7; --p300:#b48fd3; --p500:#8549b5; --p700:#642A90; --p800:#52227a; --p900:#3a1658;
   --bg:#f5f3f8; --card:#fff; --ink:#1f1530; --ink2:#5b5068; --ink3:#9a90a8; --line:#e6e0ee;
   --ok:#5f8a12; --okbg:#eef7dc; --warn:#b36800; --warnbg:#fff1dc; --bad:#c41a60; --badbg:#fde6ef;
-  --azul:#0164C9; --azulbg:#e3effb;
   --r:16px; --sh:0 1px 2px rgba(58,22,88,.06),0 6px 18px rgba(58,22,88,.06);
   --w:560px; --safe-b:env(safe-area-inset-bottom,0px);
 }
@@ -223,17 +222,17 @@ svg.chart .col{cursor:pointer}
 .fr.n2 .bd{padding-left:8px;border-left:2px solid var(--p100)}
 .fr.n3 .bd{padding-left:16px;border-left:2px solid var(--p200)}
 .fr.n3 .nm b{font-weight:600;font-size:13px}
-.p-up{color:var(--bad);background:var(--badbg)} .p-dn{color:var(--azul);background:var(--azulbg)} .p-eq{color:var(--ink2);background:#f0ebf5}
-.c-up{color:var(--bad)} .c-dn{color:var(--azul)}
+.p-up{color:var(--bad);background:var(--badbg)} .p-dn{color:var(--ok);background:var(--okbg)} .p-eq{color:var(--ink2);background:#f0ebf5}
+.c-up{color:var(--bad)} .c-dn{color:var(--ok)}
 .dsv{display:flex;flex-direction:column;gap:8px}
 .dv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;text-align:left;width:100%;border-radius:14px;padding:10px 12px;border-left:5px solid;background:#f4f1f8}
 .dv.up{background:var(--badbg);border-color:#EC357D}
-.dv.dn{background:var(--azulbg);border-color:var(--azul)}
+.dv.dn{background:var(--okbg);border-color:#99CC33}
 .dv .cm{font-size:11px;font-weight:700;color:var(--ink2);letter-spacing:.2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dv b{display:block;font-size:14px;font-weight:750;color:var(--ink);line-height:1.25}
 .dv .vl{grid-row:1 / span 3;grid-column:2;text-align:right}
 .dv .vl strong{display:block;font-size:17px;font-weight:800}
-.dv.up .vl strong{color:#96003f} .dv.dn .vl strong{color:#014a96}
+.dv.up .vl strong{color:#96003f} .dv.dn .vl strong{color:#4a6e0a}
 .dv .vl small{display:block;font-size:11px;color:var(--ink2);font-weight:650;white-space:nowrap}
 .dv .ds{font-size:11.5px;color:var(--ink2)}
 .vazio{text-align:center;padding:26px 8px;color:var(--ink2)}
