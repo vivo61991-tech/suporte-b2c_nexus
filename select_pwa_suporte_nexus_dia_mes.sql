@@ -15,7 +15,8 @@
    base pode atrasar.
 
    Uma linha por período + combinação dos campos; QTD_ATENDIMENTOS =
-   quantidade de tabulações (ID_TABULACAO) da combinação.
+   quantidade de tabulações (ID_TABULACAO) da combinação; CG = quantas
+   delas acionaram o Centro de Gerência (ID_GPS preenchido).
    Exportar em TXT separado por tabulação, cabeçalho na 1ª linha.
    ===================================================================== */
 WITH
@@ -40,7 +41,9 @@ BASE AS (
         C.CATEGORIA_DETALHE,
         C.REDE,
         C.RESOLUCAO,
-        C.CO
+        C.CO,
+        /* Centro de Gerência: o operador acionou o CG quando preencheu o ID_GPS */
+        CASE WHEN TRIM(C.ID_GPS) IS NOT NULL THEN 1 ELSE 0 END AS FLAG_CG
     FROM VM_ANALYT_NEXUS_CENTRAL C
     CROSS JOIN REF R
     WHERE C.DATA_INICIO >= TRUNC(ADD_MONTHS(R.DT_REF, -6), 'MM')
@@ -55,7 +58,7 @@ PERIODOS AS (
         B.PRODUTO, B.DEFEITO, B.PROBLEMA, B.SOLUCAO, B.API, B.FUNCIONALIDADE,
         B.FUNCIONALIDADE_MAGIC, B.TIPO_OS,
         B.TIPO, B.CATEGORIA, B.CATEGORIA_DETALHE, B.REDE,
-        B.RESOLUCAO, B.CO
+        B.RESOLUCAO, B.CO, B.FLAG_CG
     FROM BASE B
     WHERE B.DIA >= B.DT_REF - 59
 
@@ -73,7 +76,7 @@ PERIODOS AS (
         B.PRODUTO, B.DEFEITO, B.PROBLEMA, B.SOLUCAO, B.API, B.FUNCIONALIDADE,
         B.FUNCIONALIDADE_MAGIC, B.TIPO_OS,
         B.TIPO, B.CATEGORIA, B.CATEGORIA_DETALHE, B.REDE,
-        B.RESOLUCAO, B.CO
+        B.RESOLUCAO, B.CO, B.FLAG_CG
     FROM BASE B
 )
 SELECT
@@ -94,7 +97,8 @@ SELECT
     P.REDE,
     P.RESOLUCAO,
     P.CO,
-    COUNT(*) AS QTD_ATENDIMENTOS
+    COUNT(*) AS QTD_ATENDIMENTOS,
+    SUM(P.FLAG_CG) AS CG
 FROM PERIODOS P
 GROUP BY
     P.PERIODO, P.DATA, P.QUANTIDADE_DIAS,
