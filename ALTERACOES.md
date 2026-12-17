@@ -2,6 +2,9 @@
 
 Lista acumulada de todas as versões, da mais nova para a mais antiga.
 
+## 1.2.6 — representatividade em "Quem define o acionamento"
+- **MagicTool › Quem define o acionamento:** ao lado do nome de cada cartão (Fluxos elegíveis e Sem Funcionalidade) aparece o **percentual do total de acionamentos** que ele representa no período; os dois somam 100% (pedido: saber quanto cada um pesa em volume).
+
 ## 1.2.5 — ordem dos botões
 - **Painel › Por grupo e Por fluxo:** os botões agora seguem a ordem **Acionamentos, Resolutividade, % Indevido**, e o app sempre abre com **Acionamentos** selecionado.
 

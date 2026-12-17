@@ -2,7 +2,7 @@
    Dados: data.zip (data.txt do SELECT select_pwa_suporte_nexus_dia_mes.sql, separado por tabulação) */
 (function () {
   'use strict';
-  const APP_VERSION = '1.2.5';
+  const APP_VERSION = '1.2.6';
   window.SNexus = { versao: APP_VERSION };
   const $ = s => document.querySelector(s);
 
@@ -714,9 +714,9 @@
       ${infoBtn('usab', `<p>A regra: nos fluxos <b>elegíveis</b> (que têm funcionalidade no MagicTool), o técnico deve usar a ferramenta <b>antes</b> de acionar o CO. Só depois de tentar ele liga.</p><p><b>Usabilidade = usou antes de ligar ÷ acionamentos elegíveis.</b> "Usou antes" inclui a funcionalidade que travou, se ele esperou 10 minutos ou mais. Os fluxos Sem Funcionalidade não entram nesta conta.</p><p>Quanto <b>maior</b>, melhor. A cor compara com a mediana ${demais()}.</p>`)}
     </div>`;
   }
-  function ladoHtml(titulo, sub, v4, nota) {
+  function ladoHtml(titulo, sub, v4, nota, parte) {
     const tot = v4.reduce((a, b) => a + b, 0), den = v4[0] + v4[1], ind = den ? v4[1] / den : null;
-    return `<div class="lado"><h3>${titulo}</h3><p>${sub}</p><span class="big num">${pct(ind)}</span><div style="font-size:11px;color:var(--ink3);font-weight:650">indevido</div>
+    return `<div class="lado"><h3><span>${titulo}</span><em title="Quanto representa do total de acionamentos">${pct(parte)}</em></h3><p>${sub}</p><span class="big num">${pct(ind)}</span><div style="font-size:11px;color:var(--ink3);font-weight:650">indevido</div>
       <div class="comp">${tot ? v4.map((q, k) => `<i style="width:${q / tot * 100}%;background:${TIPO_COR[k]}"></i>`).join('') : ''}</div>
       ${v4.map((q, k) => `<div class="ln"><span><i style="background:${TIPO_COR[k]}"></i>${TIPO_NOME[k]}</span><b>${fmtInt(q)}</b></div>`).join('')}
       <div class="ln" style="border-top:1px solid var(--line);margin-top:3px;padding-top:4px"><span>Total</span><b>${fmtInt(tot)}</b></div>${nota ? `<p style="margin:6px 0 0">${nota}</p>` : ''}</div>`;
@@ -725,8 +725,8 @@
     const j = S.idx[S.per], v = vet(r, j);
     return `<div class="card" id="cQuem">
       <div class="ch"><h2>Quem define o acionamento <small>· ${esc(rotuloCurto(r.L[j]))}</small></h2></div>
-      <div class="duas">${ladoHtml('Fluxos elegíveis', 'Regra do MagicTool: usou a tempo = devido', [v[12], v[13], v[14], v[15]])}${ladoHtml('Sem Funcionalidade', 'Definido pelo próprio atendente', [v[16], v[17], v[18], v[19]])}</div>
-      ${infoBtn('quem', `<p>Nos <b>fluxos elegíveis</b>, o acionamento é devido quando o técnico usou a funcionalidade antes de ligar; quando não usou, é indevido (Indevido Uso MagicTool), salvo queda de ligação ou registro não concluído.</p><p>Nos fluxos <b>Sem Funcionalidade</b> não há ferramenta para exigir: devido ou indevido é a classificação feita pelo atendente na tabulação.</p>`)}
+      <div class="duas">${ladoHtml('Fluxos elegíveis', 'Regra do MagicTool: usou a tempo = devido', [v[12], v[13], v[14], v[15]], '', v[0] ? v[6] / v[0] : null)}${ladoHtml('Sem Funcionalidade', 'Definido pelo próprio atendente', [v[16], v[17], v[18], v[19]], '', v[0] ? (v[0] - v[6]) / v[0] : null)}</div>
+      ${infoBtn('quem', `<p>Nos <b>fluxos elegíveis</b>, o acionamento é devido quando o técnico usou a funcionalidade antes de ligar; quando não usou, é indevido (Indevido Uso MagicTool), salvo queda de ligação ou registro não concluído.</p><p>Nos fluxos <b>Sem Funcionalidade</b> não há ferramenta para exigir: devido ou indevido é a classificação feita pelo atendente na tabulação.</p><p>O percentual ao lado de cada nome é quanto aquele grupo representa do total de acionamentos do período; os dois somam 100%.</p>`)}
     </div>`;
   }
   function cardFuncs(r) {

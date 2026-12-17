@@ -187,7 +187,8 @@ svg.chart .col{cursor:pointer}
 /* quem define: duas colunas comparadas */
 .duas{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .lado{border:1px solid var(--line);border-radius:14px;padding:10px 11px}
-.lado h3{margin:0;font-size:12.5px;color:var(--p700);font-weight:800}
+.lado h3{margin:0;font-size:12.5px;color:var(--p700);font-weight:800;display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+.lado h3 em{font-style:normal;font-size:12px;font-weight:800;color:var(--p700);background:var(--p50);border:1px solid var(--p100);border-radius:999px;padding:1px 7px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .lado p{margin:2px 0 8px;font-size:11.5px;color:var(--ink2);line-height:1.3}
 .lado .big{font-size:28px;letter-spacing:-.6px}
 .lado .comp{height:10px;margin:8px 0 6px}
