@@ -2,6 +2,10 @@
 
 Lista acumulada de todas as versões, da mais nova para a mais antiga.
 
+## 1.3.2 — volume na base dos gráficos
+- **Painel:** os gráficos de barra de **Acionamento indevido**, **Resolutividade** e **Acionamento Centro de Gerência** mostram o **volume** embaixo de cada barra, como no PWA Dependência de Campo. O volume é a base da conta: devidos + indevidos no % Indevido; total de acionamentos na Resolutividade e no Centro de Gerência. Uma linha abaixo da legenda explica qual é.
+- **MagicTool:** o gráfico da Usabilidade ganhou o mesmo volume (acionamentos elegíveis), por usar o mesmo modelo de gráfico.
+
 ## 1.3.1 — abre sempre no Painel
 - O app sempre abre na página **Painel** (antes voltava para a última página usada). Continua abrindo na visão por **Mês**.
 

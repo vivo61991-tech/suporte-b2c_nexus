@@ -2,7 +2,7 @@
    Dados: data.zip (data.txt do SELECT select_pwa_suporte_nexus_dia_mes.sql, separado por tabulação) */
 (function () {
   'use strict';
-  const APP_VERSION = '1.3.1';
+  const APP_VERSION = '1.3.2';
   window.SNexus = { versao: APP_VERSION };
   const $ = s => document.querySelector(s);
 
@@ -370,10 +370,10 @@
   // ---------------- Indicadores ----------------
   // maior: true = quanto maior, pior (ex.: % indevido)
   const IND = {
-    indev: { nome: '% Indevido', curto: 'Indevido', maior: true, f: v => v[1] + v[2] > 0 ? v[2] / (v[1] + v[2]) : null },
-    resol: { nome: 'Resolutividade', curto: 'Resolutiv.', maior: false, f: v => v[0] > 0 ? v[5] / v[0] : null },
-    usab: { nome: 'Usabilidade do MagicTool', curto: 'Usabilidade', maior: false, f: v => v[6] > 0 ? v[7] / v[6] : null },
-    cg: { nome: 'Acionamento do Centro de Gerência', curto: 'CG', maior: true, f: v => D && D.temCG && v[0] > 0 ? v[20] / v[0] : null }
+    indev: { nome: '% Indevido', curto: 'Indevido', maior: true, f: v => v[1] + v[2] > 0 ? v[2] / (v[1] + v[2]) : null, base: v => v[1] + v[2], baseNome: 'devidos + indevidos' },
+    resol: { nome: 'Resolutividade', curto: 'Resolutiv.', maior: false, f: v => v[0] > 0 ? v[5] / v[0] : null, base: v => v[0], baseNome: 'acionamentos' },
+    usab: { nome: 'Usabilidade do MagicTool', curto: 'Usabilidade', maior: false, f: v => v[6] > 0 ? v[7] / v[6] : null, base: v => v[6], baseNome: 'acionamentos elegíveis' },
+    cg: { nome: 'Acionamento do Centro de Gerência', curto: 'CG', maior: true, f: v => D && D.temCG && v[0] > 0 ? v[20] / v[0] : null, base: v => v[0], baseNome: 'acionamentos' }
   };
   function mediana(a) { const s = a.filter(x => x != null && isFinite(x)).sort((x, y) => x - y); if (!s.length) return null; const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
   // mediana dos demais períodos (sem o próprio e, se houver o bastante, sem os parciais)
@@ -409,17 +409,17 @@
   function geo(k) { const cw = PW / JANELA, larg = cw * k, x0 = (PW - larg) / 2; return { cw, bw: Math.min(30, cw * .56), cx: c => x0 + c * cw + cw / 2 }; }
   const halo = 'stroke="#fff" stroke-width="3" paint-order="stroke" stroke-linejoin="round"';
   const hach = id => `<defs><pattern id="${id}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2.6" height="6" fill="#fff" opacity=".55"/></pattern></defs>`;
-  function eixoX(L, ini, k, g, H, j) {
+  function eixoX(L, ini, k, g, H, j, off = 0) {
     let s = '';
     for (let c = 0; c < k; c++) {
       const p = L[ini + c], [a, b] = linhasX(p), sel = ini + c === j, dom = p.tipo === 'DIA' && wdDe(p.ini) === 0;
       const cor = sel ? '#642A90' : dom ? '#c41a60' : '#5b5068';
-      s += `<text x="${g.cx(c)}" y="${H + 15}" text-anchor="middle" font-size="${p.tipo === 'SEMANA' ? 9.5 : 11.5}" font-weight="${sel ? 800 : 650}" fill="${cor}">${esc(a)}</text><text x="${g.cx(c)}" y="${H + 28}" text-anchor="middle" font-size="9.5" font-weight="${sel ? 800 : 600}" fill="${sel ? '#642A90' : dom ? '#c41a60' : '#9a90a8'}">${esc(b)}</text>`;
+      s += `<text x="${g.cx(c)}" y="${H + 15 + off}" text-anchor="middle" font-size="${p.tipo === 'SEMANA' ? 9.5 : 11.5}" font-weight="${sel ? 800 : 650}" fill="${cor}">${esc(a)}</text><text x="${g.cx(c)}" y="${H + 28 + off}" text-anchor="middle" font-size="9.5" font-weight="${sel ? 800 : 600}" fill="${sel ? '#642A90' : dom ? '#c41a60' : '#9a90a8'}">${esc(b)}</text>`;
     }
     return s;
   }
-  function fundoSel(ini, k, g, H, j) { const c = j - ini; if (c < 0 || c >= k) return ''; return `<rect x="${g.cx(c) - g.cw / 2 + 2}" y="0" width="${g.cw - 4}" height="${H + 34}" rx="12" fill="#f3ecf9" stroke="#d5bfe7"/>`; }
-  function toques(ini, k, g, H) { let s = ''; for (let c = 0; c < k; c++) s += `<rect class="col" data-act="per" data-i="${ini + c}" x="${g.cx(c) - g.cw / 2}" y="0" width="${g.cw}" height="${H + 34}" fill="transparent"/>`; return s; }
+  function fundoSel(ini, k, g, H, j, off = 0) { const c = j - ini; if (c < 0 || c >= k) return ''; return `<rect x="${g.cx(c) - g.cw / 2 + 2}" y="0" width="${g.cw - 4}" height="${H + 34 + off}" rx="12" fill="#f3ecf9" stroke="#d5bfe7"/>`; }
+  function toques(ini, k, g, H, off = 0) { let s = ''; for (let c = 0; c < k; c++) s += `<rect class="col" data-act="per" data-i="${ini + c}" x="${g.cx(c) - g.cw / 2}" y="0" width="${g.cw}" height="${H + 34 + off}" fill="transparent"/>`; return s; }
   const compacto = v => v >= 100000 ? (v / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 0 }) + ' mil' : fmtInt(v);
   function passo(max, alvo) { const bruto = max / alvo || 1, p = Math.pow(10, Math.floor(Math.log10(bruto))), n = bruto / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p; }
 
@@ -449,7 +449,8 @@
     let lo = 0; const mn = Math.min(...okv, med == null ? 1 : med);
     if (!I.maior && mn > .35) lo = Math.max(0, Math.floor((mn - .12) * 10) / 10);   // percentuais altos: eixo começa mais perto
     const hi = Math.min(1, top + (top - lo) * .12), Y = v => H - (v - lo) / (hi - lo || 1) * (H - T);
-    let s = `<svg class="chart" viewBox="0 0 ${W} ${H + 36}" role="img" aria-label="${esc(I.nome)} por ${unid()}">${hach('hP' + ind)}${fundoSel(ini, k, g, H, j)}`;
+    const OFF = 15;            // linha do volume na base das barras
+    let s = `<svg class="chart" viewBox="0 0 ${W} ${H + 36 + OFF}" role="img" aria-label="${esc(I.nome)} por ${unid()}">${hach('hP' + ind)}${fundoSel(ini, k, g, H, j, OFF)}`;
     const st = passo(hi - lo, 4);
     for (let v = Math.ceil(lo / st) * st; v <= hi + 1e-9; v += st) { const y = Y(v); s += `<line x1="0" x2="${PW}" y1="${y}" y2="${y}" stroke="#eee8f4"/><text x="${PW + 6}" y="${y + 3.5}" font-size="9.5" fill="#9a90a8">${(v * 100).toLocaleString('pt-BR', { maximumFractionDigits: st < 0.01 ? 1 : 0 })}%</text>`; }
     vals.forEach((v, c) => {
@@ -460,7 +461,9 @@
       s += `<text x="${g.cx(c)}" y="${y - 5}" text-anchor="middle" font-size="10" font-weight="${ini + c === j ? 800 : 700}" fill="#1f1530" ${halo}>${ppc(v)}</text>`;
     });
     if (med != null) { const y = Y(med); s += `<line x1="0" x2="${PW}" y1="${y}" y2="${y}" stroke="#3a2d4a" stroke-width="1.4" stroke-dasharray="5 4"/>`; }
-    return s + eixoX(r.L, ini, k, g, H, j) + toques(ini, k, g, H) + '</svg>';
+    // volume (base da conta) embaixo de cada barra
+    for (let c = 0; c < k; c++) { const b = I.base(vet(r, ini + c)); s += `<text x="${g.cx(c)}" y="${H + 13}" text-anchor="middle" font-size="9.5" font-weight="${ini + c === j ? 800 : 650}" fill="#1f1530">${fmtInt(b)}</text>`; }
+    return s + eixoX(r.L, ini, k, g, H, j, OFF) + toques(ini, k, g, H, OFF) + '</svg>';
   }
   // linha da participação de um fluxo (detalhe)
   function chartPart(vals, L, med) {
@@ -582,7 +585,8 @@
       ${extra || ''}
       <div class="divi"><div class="lbl2"><span class="lbl">${esc(I.nome)} ${porUnid()}</span></div>
       ${chartPct(r, ind, med)}
-      <div class="leg"><span><i style="background:#99CC33"></i>Normal</span><span><i style="background:#FF9901"></i>Em atenção</span><span><i style="background:#EC357D"></i>Crítico</span><span><i class="tr"></i>mediana ${demais()}</span></div></div>
+      <div class="leg"><span><i style="background:#99CC33"></i>Normal</span><span><i style="background:#FF9901"></i>Em atenção</span><span><i style="background:#EC357D"></i>Crítico</span><span><i class="tr"></i>mediana ${demais()}</span></div>
+      <div class="hint" style="margin-top:4px">Número embaixo da barra: volume (${esc(I.baseNome)}).</div></div>
       ${infoBtn(id, infoHtml)}
     </div>`;
   }
@@ -722,7 +726,8 @@
       <div class="divi"><div class="lbl2"><span class="lbl">Como o técnico usou</span><span class="lbl lsum">% dos elegíveis</span></div><div class="usos">${linhas}</div></div>
       <div class="divi"><div class="lbl2"><span class="lbl">Usabilidade ${porUnid()}</span></div>
       ${chartPct(r, 'usab', med)}
-      <div class="leg"><span><i style="background:#99CC33"></i>Normal</span><span><i style="background:#FF9901"></i>Em atenção</span><span><i style="background:#EC357D"></i>Crítico</span><span><i class="tr"></i>mediana ${demais()}</span></div></div>
+      <div class="leg"><span><i style="background:#99CC33"></i>Normal</span><span><i style="background:#FF9901"></i>Em atenção</span><span><i style="background:#EC357D"></i>Crítico</span><span><i class="tr"></i>mediana ${demais()}</span></div>
+      <div class="hint" style="margin-top:4px">Número embaixo da barra: volume (acionamentos elegíveis).</div></div>
       ${infoBtn('usab', `<p>A regra: nos fluxos <b>elegíveis</b> (que têm funcionalidade no MagicTool), o técnico deve usar a ferramenta <b>antes</b> de acionar o CO. Só depois de tentar ele liga.</p><p><b>Usabilidade = usou antes de ligar ÷ acionamentos elegíveis.</b> "Usou antes" inclui a funcionalidade que travou, se ele esperou 10 minutos ou mais. Os fluxos Sem Funcionalidade não entram nesta conta.</p><p>Quanto <b>maior</b>, melhor. A cor compara com a mediana ${demais()}.</p>`)}
     </div>`;
   }
