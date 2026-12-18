@@ -2,6 +2,20 @@
 
 Lista acumulada de todas as versões, da mais nova para a mais antiga.
 
+## 1.4.0 — página Agora (tempo real)
+**Agora (nova, 4ª opção do menu)**
+- Mostra o dia de hoje até o horário atual comparado com o histórico no **mesmo horário** (pedido: acompanhar em tempo real se o dia está dentro do comportamento esperado).
+- **Controles gerais** (valem para todos os gráficos ao mesmo tempo): **Mesmo dia da semana** (mediana das últimas 8 vezes) ou **Dias corridos** (últimos 28 dias); **Por faixa** ou **Acumulado**; **15 min / 30 min / 1 hora**.
+- **Acionamentos até agora** com esperado até agora, **projeção do dia**, esperado do dia, quanto falta, gráfico e os 4 tipos (devido, indevido, improdutivo, indefinido) com o esperado.
+- Um cartão com gráfico para **Acionamento indevido, Resolutividade, Usabilidade do MagicTool e Centro de Gerência**, com as mesmas cores do app (Normal, Em atenção, Crítico pela mediana do mesmo intervalo). Na resolutividade por faixa aparecem as rechamadas de cada intervalo, para achar os picos.
+- A faixa em andamento aparece hachurada e é comparada com a mesma fração de tempo; depois do "agora", o esperado aparece em barras claras.
+- Tabela hora a hora (ou a cada 15/30 min) com hoje, esperado, % indevido, usabilidade e CG.
+- Os filtros (CO, Rede, Produto, Tipo de OS) são os mesmos do app.
+- **Simulação:** enquanto os arquivos são da sexta 11/12, a página usa o horário do relógio como corte, como se fosse hoje. Em produção, usa o horário da foto (coluna CORTE) e busca dados novos a cada 3 minutos.
+
+**Dados**
+- Lê `SIMULACAO_1_agora_sexta_11-12.txt` (agora) e `SIMULACAO_2_referencia_antes_de_11-12.txt` (referência), do SELECT `sql_agora/select_nexus_faixas_15min.sql`. Os nomes ficam no início da seção Agora do `app.js` (AG_ARQ e REF_ARQ) e aceitam .txt ou .zip.
+
 ## 1.3.3 — quantidade do próprio indicador embaixo das barras
 - O número embaixo de cada barra passou a ser a **quantidade do próprio indicador**, e não mais o total (pedido do Fabio): **indevidos** no Acionamento indevido, **resolvidos** na Resolutividade, **acionaram o CG** no Centro de Gerência e **usaram antes de ligar** na Usabilidade do MagicTool.
 

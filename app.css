@@ -291,6 +291,25 @@ button.cd.on{background:var(--p700);color:#fff}
 .sheet.sair .acoes{display:flex;gap:8px}
 .sheet.sair .acoes .btn{flex:1;margin:0}
 
+/* página Agora */
+body.pg-agora .sub{display:none}
+.agctl{position:sticky;top:62px;z-index:8;background:var(--bg);margin:-12px -12px 10px;padding:10px 12px 8px;border-bottom:1px solid var(--line)}
+.agctl2{display:grid;grid-template-columns:1fr 1.25fr;gap:8px;margin-top:8px}
+.livre{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:750;color:var(--ok);background:var(--okbg);border-radius:99px;padding:3px 9px}
+.livre i{width:7px;height:7px;border-radius:50%;background:#99CC33;animation:pisca 1.6s ease-in-out infinite}
+.livre.sim{color:var(--warn);background:var(--warnbg)}.livre.sim i{background:#FF9901}
+@keyframes pisca{50%{opacity:.25}}
+.prog{position:relative;height:12px;border-radius:99px;background:var(--p50);margin:12px 0 4px}
+.prog i{position:absolute;left:0;top:0;bottom:0;border-radius:99px;transition:width .45s ease}
+.prog em{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
+.quatro{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.quatro div{background:var(--p50);border-radius:12px;padding:8px 10px}
+.quatro b{display:block;font-size:20px;font-weight:780;letter-spacing:-.3px}
+.quatro span{font-size:11.5px;color:var(--ink2);font-weight:650}
+.quatro em{font-style:normal;font-size:11.5px;font-weight:650;color:var(--ink3)}
+.agscroll{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+.agscroll svg.chart{max-width:none}
+
 /* menu de baixo */
 .bnav{position:fixed;left:0;right:0;bottom:0;z-index:15;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-top:1px solid var(--line);padding:6px 10px calc(6px + var(--safe-b))}
 .bnav .wrap{display:flex;gap:6px}

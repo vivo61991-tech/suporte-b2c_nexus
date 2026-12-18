@@ -2,7 +2,7 @@
    Dados: data.zip (data.txt do SELECT select_pwa_suporte_nexus_dia_mes.sql, separado por tabulação) */
 (function () {
   'use strict';
-  const APP_VERSION = '1.3.3';
+  const APP_VERSION = '1.4.0';
   window.SNexus = { versao: APP_VERSION };
   const $ = s => document.querySelector(s);
 
@@ -918,6 +918,279 @@
     document.body.appendChild(bg);
   }
 
+  // =====================================================================
+  // ---------------- Página: Agora (tempo real) ----------------
+  // Dados: AG_ARQ (hoje até o corte) e REF_ARQ (56 dias anteriores), ambos
+  // do SELECT sql_agora/select_nexus_faixas_15min.sql, em faixas de 15 min.
+  // Se o dia do arquivo não é hoje, é SIMULAÇÃO: o corte é o horário do relógio.
+  // =====================================================================
+  const AG_ARQ = 'SIMULACAO_1_agora_sexta_11-12.txt';
+  const REF_ARQ = 'SIMULACAO_2_referencia_antes_de_11-12.txt';
+  const AG_MED = ['QTD_ATENDIMENTOS', 'DEVIDO', 'INDEVIDO', 'IMPRODUTIVO', 'INDEFINIDO', 'ELEGIVEIS', 'USOU_ANTES', 'CG', 'RECHAMADAS'];
+  const NM = AG_MED.length, NF = 96;                     // 9 quantidades · 96 faixas de 15 min
+  const AG_DIM = ['CO', 'REDE', 'PRODUTO', 'TIPO_OS'];
+  const AG_SEM = 8, AG_CORR = 28;                        // últimas 8 vezes do mesmo dia da semana · últimos 28 dias
+  let AG = null, AGcarga = null, AGerro = null, agTimer = null;
+  S.ag = { base: 'sem', modo: 'faixa', gran: 60 };
+
+  async function lerArquivo(url) {
+    const res = await fetch(url + '?t=' + Date.now(), { cache: 'no-store' });
+    if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+    if (/\.zip$/i.test(url)) return (await unzip(await res.arrayBuffer())).texto;
+    return await res.text();
+  }
+  // normaliza como a base D-1: vazio/NONE = Não identificado; CO só sigla; maiúsculas/minúsculas unificadas
+  function agValor(c, v, uni) {
+    v = (v || '').trim();
+    if (!v || /^(null|none|\(null\))$/i.test(v)) return norm(NI);
+    if (c === 'CO' && !/^[A-Za-z]{2,4}$/.test(v)) return norm(NI);
+    const k = norm(v), u = uni[c];
+    if (!u.has(k) || (u.get(k) === u.get(k).toUpperCase() && v !== v.toUpperCase())) u.set(k, v);
+    return k;
+  }
+  function agLer(texto, nome, uni) {
+    if (texto.charCodeAt(0) === 0xFEFF) texto = texto.slice(1);
+    const lin = texto.split('\n'), cab = lin[0].replace(/\r$/, '').split('\t').map(s => s.trim().toUpperCase()), ix = {};
+    cab.forEach((c, i) => { ix[c] = i; });
+    const falta = ['DIA', 'FAIXA', ...AG_DIM, ...AG_MED].filter(c => !(c in ix));
+    if (falta.length) throw new Error(`${nome}: faltam colunas ${falta.join(', ')}`);
+    const dias = [], dmap = new Map(), F = [], Dd = [], dims = AG_DIM.map(() => []), M = [];
+    let corte = '';
+    for (let i = 1; i < lin.length; i++) {
+      const l = lin[i].replace(/\r$/, ''); if (!l.trim()) continue;
+      const f = l.split('\t'), dia = (f[ix.DIA] || '').trim().slice(0, 10), fx = /^(\d{1,2}):(\d{2})/.exec((f[ix.FAIXA] || '').trim());
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dia) || !fx) throw new Error(`${nome}, linha ${i + 1}: DIA ou FAIXA inválidos`);
+      const fi = Math.floor((+fx[1] * 60 + +fx[2]) / 15);
+      if (fi < 0 || fi >= NF) throw new Error(`${nome}, linha ${i + 1}: faixa fora do dia`);
+      let d = dmap.get(dia); if (d === undefined) { d = dias.length; dmap.set(dia, d); dias.push(dia); }
+      F.push(fi); Dd.push(d);
+      AG_DIM.forEach((c, k) => dims[k].push(agValor(c, f[ix[c]], uni)));
+      for (const c of AG_MED) { const v = Number((f[ix[c]] || '0').trim()); if (!Number.isFinite(v) || v < 0) throw new Error(`${nome}, linha ${i + 1}: ${c} inválido`); M.push(v); }
+      if ('CORTE' in ix && f[ix.CORTE] && f[ix.CORTE] > corte) corte = f[ix.CORTE].trim();
+    }
+    return { dias, F, Dd, dims, M: Float64Array.from(M), n: F.length, corte };
+  }
+  function agCarregar() {
+    if (AGcarga) return AGcarga;
+    AGerro = null;
+    AGcarga = (async () => {
+      try {
+        const [ta, tr] = await Promise.all([lerArquivo(AG_ARQ), lerArquivo(REF_ARQ)]);
+        const uni = {}; AG_DIM.forEach(c => { uni[c] = new Map(); });
+        const a = agLer(ta, AG_ARQ, uni), r = agLer(tr, REF_ARQ, uni);
+        if (!a.dias.length) throw new Error(`${AG_ARQ} não tem linhas (o dia ainda não começou?)`);
+        const dia = [...a.dias].sort().pop();
+        const refDias = r.dias.slice().sort().filter(d => d < dia);
+        if (!refDias.length) throw new Error(`${REF_ARQ} não tem dias anteriores a ${fmtData(dia)}`);
+        AG = { a, r, dia, refDias, uni, quando: Date.now(), cache: new Map() };
+        AGerro = null;
+      } catch (e) { AGerro = e.message; if (AG) AG.quando = Date.now(); }   // se já havia dados, continua mostrando os últimos válidos
+      AGcarga = null;
+      if (S.pg === 'agora') render();
+    })();
+    return AGcarga;
+  }
+  // corte em minutos desde 00:00 e se é simulação
+  function agCorte() {
+    const sim = AG.dia !== hojeIso(0);
+    if (sim) { const d = new Date(); return { sim, min: Math.min(24 * 60 - 1, d.getHours() * 60 + d.getMinutes()) }; }
+    const m = /(\d{2}):(\d{2})/.exec(AG.a.corte.slice(11) || ''); const d = new Date();
+    return { sim, min: m ? +m[1] * 60 + +m[2] : d.getHours() * 60 + d.getMinutes() };
+  }
+  // soma por faixa com o filtro (pelo nome do valor, para valer o mesmo filtro das outras páginas)
+  function agSoma(ds, nDias) {
+    const fn = AG_DIM.map(c => S.fil[c] >= 0 ? norm(D.V[c][S.fil[c]]) : null);
+    const key = (ds === AG.a ? 'A' : 'R') + fn.join('|');
+    if (AG.cache.has(key)) return AG.cache.get(key);
+    const out = new Float64Array(nDias * NF * NM), { F, Dd, dims, M } = ds;
+    for (let i = 0; i < ds.n; i++) {
+      let ok = true; for (let k = 0; k < 4; k++) if (fn[k] !== null && dims[k][i] !== fn[k]) { ok = false; break; }
+      if (!ok) continue;
+      const o = (Dd[i] * NF + F[i]) * NM, m = i * NM;
+      for (let x = 0; x < NM; x++) out[o + x] += M[m + x];
+    }
+    AG.cache.set(key, out);
+    return out;
+  }
+  // vetor de 9 quantidades de um dia, somando as faixas [f0, f1); com corte: a faixa aberta entra proporcional
+  function agVet(arr, d, f0, f1, corte) {
+    const v = new Float64Array(NM);
+    for (let f = f0; f < f1; f++) {
+      let p = 1;
+      if (corte) { const ini = f * 15; if (ini >= corte.min) break; if (ini + 15 > corte.min) p = (corte.min - ini) / 15; }
+      const o = (d * NF + f) * NM; for (let x = 0; x < NM; x++) v[x] += arr[o + x] * p;
+    }
+    return v;
+  }
+  const AGI = {
+    vol: { nome: 'Acionamentos', maior: true, n: true, f: v => v[0] },
+    indev: { nome: 'Acionamento indevido', maior: true, f: v => v[1] + v[2] > 0 ? v[2] / (v[1] + v[2]) : null, q: v => v[2], qn: 'Indevidos' },
+    resol: { nome: 'Resolutividade', maior: false, f: v => v[0] > 0 ? (v[0] - v[8]) / v[0] : null, q: v => v[0] - v[8], qn: 'Resolvidos' },
+    usab: { nome: 'Usabilidade do MagicTool', maior: false, f: v => v[5] > 0 ? v[6] / v[5] : null, q: v => v[6], qn: 'Usaram antes' },
+    cg: { nome: 'Acionamento Centro de Gerência', maior: true, f: v => v[0] > 0 ? v[7] / v[0] : null, q: v => v[7], qn: 'Acionaram o CG' }
+  };
+  // métrica do gráfico: na visão por faixa, a resolutividade mostra as rechamadas da faixa
+  function agMetr(k, acum) {
+    if (k === 'resol' && !acum) return { maior: true, n: true, f: v => v[8], rot: 'Rechamadas' };
+    const I = AGI[k]; return { maior: I.maior, n: !!I.n, f: I.f, rot: I.n ? 'Acionamentos' : I.nome };
+  }
+  function agDias() {
+    const dw = wdDe(AG.dia), L = AG.refDias;
+    const sel = S.ag.base === 'sem' ? L.filter(d => wdDe(d) === dw).slice(-AG_SEM) : L.slice(-AG_CORR);
+    return sel.map(d => AG.r.dias.indexOf(d));
+  }
+  const fmtHM = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  const agBaseTxt = () => S.ag.base === 'sem' ? `mediana das últimas ${AG_SEM} ${WDP[wdDe(AG.dia)]}` : `mediana dos últimos ${AG_CORR} dias`;
+  // todas as contas da página para o filtro, a base e o corte atuais
+  function agContas() {
+    const corte = agCorte(), A = agSoma(AG.a, AG.a.dias.length), R = agSoma(AG.r, AG.r.dias.length), dA = AG.a.dias.indexOf(AG.dia), ds = agDias();
+    // hoje: em simulação a faixa aberta entra proporcional; em produção os dados já são parciais
+    const hojeCorte = corte.sim ? corte : { min: corte.min + 15 - (corte.min % 15) };
+    const g = S.ag.gran, b = g / 15, nB = NF / b, ob = Math.floor(corte.min / g), frac = (corte.min - ob * g) / g;
+    const bins = [];
+    for (let i = 0; i < nB; i++) {
+      const f0 = i * b, f1 = f0 + b, aberto = i === ob, futuro = i > ob;
+      const hj = futuro ? null : agVet(A, dA, f0, f1, aberto ? hojeCorte : null);
+      const hjAc = futuro ? null : agVet(A, dA, 0, f1, aberto ? hojeCorte : null);
+      const ref = ds.map(d => agVet(R, d, f0, f1, aberto ? corte : null)), refCheio = aberto ? ds.map(d => agVet(R, d, f0, f1, null)) : ref;
+      const refAc = ds.map(d => agVet(R, d, 0, f1, aberto ? corte : null)), refAcCheio = aberto ? ds.map(d => agVet(R, d, 0, f1, null)) : refAc;
+      bins.push({ i, ini: i * g, aberto, futuro, hj, hjAc, ref, refCheio, refAc, refAcCheio });
+    }
+    // faixa visível: do primeiro ao último intervalo com movimento (hoje ou na referência)
+    const temMov = x => (x.hj && x.hj[0] > 0) || x.refCheio.some(v => v[0] > 0);
+    let i0 = bins.findIndex(temMov), i1 = bins.length - 1 - [...bins].reverse().findIndex(temMov);
+    if (i0 < 0) { i0 = 0; i1 = bins.length - 1; }
+    i0 = Math.min(i0, ob); i1 = Math.max(i1, Math.min(ob, bins.length - 1));
+    const hoje = agVet(A, dA, 0, NF, hojeCorte), refCorte = ds.map(d => agVet(R, d, 0, NF, corte)), refDia = ds.map(d => agVet(R, d, 0, NF, null));
+    return { corte, bins: bins.slice(i0, i1 + 1), ob, frac, hoje, refCorte, refDia, nDias: ds.length };
+  }
+  const medDe = (vs, f) => mediana(vs.map(f).filter(x => x != null && isFinite(x)));
+
+  function agFaixa(c) {
+    const tx = c.corte.sim ? `Simulação: ${diaCurto(AG.dia)} como se fosse hoje` : 'Ao vivo';
+    if (AGerro) return `<div class="bstrip bad"><button>${IC.al}<span class="tx">Atualização falhou: mostrando a última foto</span><span class="ate">${fmtHM(c.corte.min)}</span></button></div>`;
+    return `<div class="bstrip ${c.corte.sim ? 'warn' : ''}"><button data-act="faixa" aria-expanded="false">${c.corte.sim ? IC.al : IC.ok}<span class="tx">${esc(tx)}</span><span class="ate">foto às ${fmtHM(c.corte.min)}</span></button></div>`;
+  }
+  function agControles() {
+    const sb = [['sem', 'Mesmo dia da semana'], ['corr', 'Dias corridos']], sm = [['faixa', 'Por faixa'], ['acum', 'Acumulado']], sg = [[15, '15 min'], [30, '30 min'], [60, '1 hora']];
+    return `<div class="agctl"><div class="seg">${sb.map(([k, n]) => `<button data-act="agbase" data-k="${k}" class="${S.ag.base === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+      <div class="agctl2"><div class="seg mini">${sm.map(([k, n]) => `<button data-act="agmodo" data-k="${k}" class="${S.ag.modo === k ? 'on' : ''}">${n}</button>`).join('')}</div><div class="seg mini">${sg.map(([k, n]) => `<button data-act="aggran" data-k="${k}" class="${S.ag.gran === k ? 'on' : ''}">${n}</button>`).join('')}</div></div></div>`;
+  }
+  function agFmt(v, n) { return v == null || !isFinite(v) ? '—' : n ? fmtInt(v) : ppc(v); }
+  // gráfico de um indicador: barras de hoje coloridas pela mediana da faixa; depois do agora, o esperado em barras claras
+  function agChart(c, k) {
+    const acum = S.ag.modo === 'acum', mt = agMetr(k, acum), bs = c.bins, n = bs.length;
+    const cw = Math.max(300 / n, 21), PWc = cw * n, Wc = PWc + 38, H = 140, T = 20, bw = Math.min(26, cw * .62);
+    const vals = bs.map(x => {
+      const hv = x.futuro ? null : mt.f(acum ? x.hjAc : x.hj);
+      const med = medDe(acum ? x.refAc : x.ref, mt.f), medCheio = medDe(acum ? x.refAcCheio : x.refCheio, mt.f);
+      return { x, hv, med, medCheio };
+    });
+    const top = Math.max(...vals.map(v => Math.max(v.hv || 0, v.medCheio || 0, v.med || 0)), mt.n ? 1 : 0.01) * 1.15, Y = v => H - v / top * (H - T);
+    const rotulos = S.ag.gran === 60;   // em 15 e 30 min só a faixa aberta leva número (os demais encavalariam)
+    let s = `<svg class="chart" viewBox="0 0 ${Wc} ${H + 34}" style="width:${Wc > W ? Wc / W * 100 + '%' : '100%'}" role="img" aria-label="${esc(AGI[k].nome)} ${acum ? 'acumulado' : 'por faixa'}">${hach('hA' + k)}`;
+    const pts = [];
+    vals.forEach((v, j) => {
+      const cx = j * cw + cw / 2, x = v.x;
+      if (x.futuro) {
+        if (v.medCheio != null) s += `<rect x="${cx - bw / 2}" y="${Y(v.medCheio)}" width="${bw}" height="${Math.max(1, H - Y(v.medCheio))}" rx="3" fill="#f3ecf9" stroke="#d5bfe7" stroke-dasharray="3 2"/>`;
+      } else if (v.hv != null) {
+        const st = sta(v.hv, v.med, mt.maior);
+        s += `<rect class="bar" x="${cx - bw / 2}" y="${Y(v.hv)}" width="${bw}" height="${Math.max(1, H - Y(v.hv))}" rx="3" fill="${COR[st]}"/>`;
+        if (x.aberto) s += `<rect x="${cx - bw / 2}" y="${Y(v.hv)}" width="${bw}" height="${Math.max(1, H - Y(v.hv))}" rx="3" fill="url(#hA${k})"/>`;
+        if (rotulos || x.aberto) s += `<text x="${cx}" y="${Y(v.hv) - 4}" text-anchor="middle" font-size="${cw < 26 ? 7.5 : 8.5}" font-weight="${x.aberto ? 800 : 650}" fill="#1f1530" ${halo}>${agFmt(v.hv, mt.n)}</text>`;
+      }
+      if (v.medCheio != null) pts.push(`${cx},${Y(v.medCheio)}`);
+      const rot = S.ag.gran === 60 ? `${x.ini / 60}h` : fmtHM(x.ini);
+      if (S.ag.gran === 60 || x.ini % 60 === 0 || x.aberto) s += `<text x="${cx}" y="${H + 14}" text-anchor="middle" font-size="9.5" font-weight="${x.aberto ? 800 : 600}" fill="${x.aberto ? '#642A90' : '#5b5068'}">${rot}</text>`;
+    });
+    if (pts.length > 1) s += `<polyline points="${pts.join(' ')}" fill="none" stroke="#3a2d4a" stroke-width="1.4" stroke-dasharray="5 4"/>`;
+    const jA = vals.findIndex(v => v.x.aberto);
+    if (jA >= 0) { const xa = jA * cw + cw * c.frac; s += `<line x1="${xa}" x2="${xa}" y1="4" y2="${H}" stroke="#642A90" stroke-width="1.5"/><text x="${xa + 3}" y="12" font-size="9" font-weight="800" fill="#642A90">agora ${fmtHM(c.corte.min)}</text>`; }
+    s += '</svg>';
+    return `<div class="agscroll">${s}</div>`;
+  }
+  const agLeg = () => `<div class="leg"><span><i style="background:#99CC33"></i>Normal</span><span><i style="background:#FF9901"></i>Em atenção</span><span><i style="background:#EC357D"></i>Crítico</span><span><i style="background:#f3ecf9;border:1px dashed #b48fd3"></i>ainda vai acontecer</span><span><i class="tr"></i>${esc(agBaseTxt())}</span></div>`;
+  function agComp(v, med, I) {
+    if (v == null || med == null) return '';
+    if (I.n) { const d = med ? v / med - 1 : 0; return `<div class="vs"><b class="${d > 0.0005 ? 'dn' : 'up'}">${d > 0 ? '▲' : '▼'} ${pct(Math.abs(d), 0)}</b> vs esperado até agora (<b>${fmtInt(med)}</b>, ${esc(agBaseTxt())})</div>`; }
+    const d = v - med, pior = I.maior ? d > 0 : d < 0;
+    return `<div class="vs"><b class="${Math.abs(d) < .0005 ? 'neu' : pior ? 'dn' : 'up'}">${d > 0 ? '▲' : d < 0 ? '▼' : '='} ${pp(d)}</b> vs esperado até agora (<b>${pct(med)}</b>, ${esc(agBaseTxt())})</div>`;
+  }
+  function agCardVol(c) {
+    const I = AGI.vol, v = c.hoje[0], med = medDe(c.refCorte, I.f), medDia = medDe(c.refDia, I.f), st = sta(v, med, true);
+    const proj = med ? v * medDia / med : null;
+    const tipos = [1, 2, 3, 4].map((x, k) => ({ k, q: c.hoje[x], e: medDe(c.refCorte, w => w[x]) }));
+    const acum = S.ag.modo === 'acum';
+    return `<div class="card" id="cAgVol">
+      <div class="navrow" style="justify-content:space-between"><b style="font-size:18px">${esc(diaCurto(AG.dia))} · ${fmtHM(c.corte.min)}</b><span class="livre${c.corte.sim ? ' sim' : ''}"><i></i>${c.corte.sim ? 'Simulação' : 'Ao vivo'}</span></div>
+      ${capsulas()}
+      <div class="divi" style="margin-top:10px"><div class="lbl2"><span class="lbl">Acionamentos até agora</span></div>
+      <div class="hero"><span class="big num">${fmtInt(v)}</span><span class="pill ${st}">${STXT[st]}</span></div>
+      ${agComp(v, med, I)}
+      ${proj != null ? `<div class="prog"><i style="width:${Math.min(100, v / Math.max(proj, medDia || 0) * 100)}%;background:${COR[st]}"></i><em style="left:${Math.min(100, med / Math.max(proj, medDia || 0) * 100)}%"></em></div>` : ''}
+      <div class="stats"><div class="st"><div class="k">Projeção do dia</div><div class="v">${proj != null ? fmtInt(proj) : '—'}</div>${proj != null && medDia ? `<div class="x ${proj > medDia ? 'c-bad' : 'c-ok'}">${proj >= medDia ? '+' : '−'}${pct(Math.abs(proj / medDia - 1), 0)}</div>` : ''}</div><div class="st"><div class="k">Esperado do dia</div><div class="v">${medDia != null ? fmtInt(medDia) : '—'}</div></div><div class="st"><div class="k">Falta para fechar</div><div class="v">${proj != null ? fmtInt(Math.max(0, proj - v)) : '—'}</div></div></div></div>
+      <div class="divi"><div class="lbl2"><span class="lbl">Acionamentos · ${acum ? 'acumulado' : S.ag.gran === 60 ? 'por hora' : `a cada ${S.ag.gran} min`}</span></div>${agChart(c, 'vol')}${agLeg()}</div>
+      <div class="divi"><div class="lbl2"><span class="lbl">Por tipo até agora</span></div>
+      <div class="quatro">${tipos.map(t => `<div style="border-left:4px solid ${TIPO_COR[t.k]}"><span>${TIPO_NOME[t.k]}</span><b class="num">${fmtInt(t.q)}</b><em>esperado ${t.e != null ? fmtInt(t.e) : '—'}</em></div>`).join('')}</div></div>
+      ${infoBtn('agvol', `<p><b>Esperado até agora</b> = ${esc(agBaseTxt())}, cada dia somado até o mesmo horário (a faixa em andamento entra proporcional aos minutos já passados).</p><p><b>Projeção do dia</b> = acionamentos até agora × (esperado do dia ÷ esperado até agora). Se o dia está 10% acima do normal neste horário, a projeção fecha 10% acima.</p><p>Mais acionamentos que o esperado é pior: até 10% acima é Em atenção; mais que isso, Crítico.</p>`)}
+    </div>`;
+  }
+  function agCardInd(c, k) {
+    const I = AGI[k], acum = S.ag.modo === 'acum', v = I.f(c.hoje), med = medDe(c.refCorte, I.f), st = sta(v, med, I.maior), mt = agMetr(k, acum);
+    const rot = k === 'resol' && !acum ? `Rechamadas ${S.ag.gran === 60 ? 'por hora' : `a cada ${S.ag.gran} min`}` : `${I.nome} · ${acum ? 'acumulado' : S.ag.gran === 60 ? 'por hora' : `a cada ${S.ag.gran} min`}`;
+    const info = {
+      indev: '<p><b>% Indevido = indevidos ÷ (devidos + indevidos)</b>, com a regra do MagicTool. Quanto menor, melhor.</p>',
+      resol: '<p><b>Resolutividade até o horário = ligações sem rechamada ÷ ligações do dia.</b> Uma ligação deixa de contar como resolvida quando a mesma atividade liga de novo no mesmo dia; o histórico é visto como estava no mesmo horário. Quanto maior, melhor.</p><p>Na visão <b>por faixa</b> aparecem as rechamadas que aconteceram em cada intervalo (quanto mais, pior), para achar os picos.</p>',
+      usab: '<p><b>Usabilidade = usaram o MagicTool antes de ligar ÷ acionamentos elegíveis</b> (fluxos com funcionalidade). Quanto maior, melhor.</p>',
+      cg: '<p><b>% CG = acionaram o Centro de Gerência (ID_GPS preenchido) ÷ acionamentos.</b> Quanto menor, melhor.</p>'
+    }[k];
+    return `<div class="card" id="cAg_${k}">
+      <div class="ch"><h2>${esc(I.nome)} <small>· até ${fmtHM(c.corte.min)}</small></h2></div>
+      <div class="hero"><span class="big md num">${pct(v)}</span><span class="pill ${st}">${STXT[st]}</span></div>
+      ${agComp(v, med, I)}
+      <div class="stats"><div class="st"><div class="k">${I.qn}</div><div class="v">${fmtInt(I.q(c.hoje))}</div></div><div class="st"><div class="k">Esperado até agora</div><div class="v">${pct(med)}</div></div></div>
+      <div class="divi"><div class="lbl2"><span class="lbl">${rot}</span></div>${agChart(c, k)}${agLeg()}</div>
+      ${infoBtn('ag' + k, info + `<p>A cor de cada barra compara com a ${esc(agBaseTxt())} naquele mesmo intervalo: até 10% pior é Em atenção; mais que isso, Crítico. A faixa em andamento aparece hachurada.</p>`)}
+    </div>`;
+  }
+  function agTabela(c) {
+    const acum = false, linhas = c.bins.filter(x => !x.futuro).reverse();
+    const cel = (v, med, maior, n) => v == null ? '—' : `<span class="pill ${sta(v, med, maior)}">${n ? fmtInt(v) : pct(v)}</span>`;
+    return `<div class="card" id="cAgTab"><div class="ch"><h2>${S.ag.gran === 60 ? 'Hora a hora' : `A cada ${S.ag.gran} minutos`}</h2></div>
+      <table><thead><tr><th>Faixa</th><th>Hoje</th><th>Esperado</th><th>Indev.</th><th>Usab.</th><th>CG</th></tr></thead><tbody>
+      ${linhas.map(x => {
+        const e = medDe(x.ref, AGI.vol.f), hv = x.hj[0];
+        return `<tr style="cursor:default" class="${x.aberto ? 'sel' : ''}"><td>${S.ag.gran === 60 ? x.ini / 60 + 'h' : fmtHM(x.ini)}${x.aberto ? ' <small class="parc">agora</small>' : ''}</td><td>${cel(hv, e, true, true)}</td><td>${e != null ? fmtInt(e) : '—'}</td><td>${cel(AGI.indev.f(x.hj), medDe(x.ref, AGI.indev.f), true)}</td><td>${cel(AGI.usab.f(x.hj), medDe(x.ref, AGI.usab.f), false)}</td><td>${cel(AGI.cg.f(x.hj), medDe(x.ref, AGI.cg.f), true)}</td></tr>`;
+      }).join('')}
+      </tbody></table>${infoBtn('agtab', `<p>Cada linha é um intervalo de hoje, comparado com a ${esc(agBaseTxt())} no mesmo intervalo. A linha "agora" é a faixa em andamento: o esperado dela é proporcional aos minutos já passados.</p>`)}</div>`;
+  }
+  function pgAgora() {
+    if (!AG) {
+      if (AGerro) return `<div class="card vazio"><p><b>Não foi possível carregar os dados do Agora.</b></p><p class="hint">${esc(AGerro)}</p><button class="btn" data-act="agrecarregar">Tentar de novo</button></div>`;
+      agCarregar();
+      return '<div class="card vazio carregando"><i></i>Carregando os dados do Agora…</div>';
+    }
+    const c = agContas();
+    if (!c.nDias) return agControles() + '<div class="card vazio">Sem dias de referência para comparar.</div>';
+    return agControles() + agFaixa(c) + agCardVol(c) + agCardInd(c, 'indev') + agCardInd(c, 'resol') + agCardInd(c, 'usab') + agCardInd(c, 'cg') + agTabela(c);
+  }
+  // leva a rolagem dos gráficos largos (15 e 30 min) até o agora
+  function agRolar() {
+    document.querySelectorAll('.agscroll').forEach(el => { const ln = el.querySelector('line'); if (!ln) return; const svg = el.querySelector('svg'), x = +ln.getAttribute('x1'), vb = svg.viewBox.baseVal.width; el.scrollLeft = Math.max(0, x / vb * svg.getBoundingClientRect().width - el.clientWidth * .7); });
+  }
+  // atualização: em simulação o relógio anda (redesenha a cada minuto); em produção, busca os dados a cada 3 minutos
+  function agRelogio() {
+    clearInterval(agTimer);
+    agTimer = setInterval(() => {
+      if (S.pg !== 'agora' || !AG || document.querySelector('.sheet-bg,.prev-bg') || S.menu) return;
+      const sim = AG.dia !== hojeIso(0);
+      if (!sim && Date.now() - AG.quando > 3 * 60 * 1000) { AG.cache = new Map(); agRecarregar(); }
+      else render();
+    }, 60 * 1000);
+  }
+  function agRecarregar() { AGcarga = null; agCarregar(); }
+
   // ---------------- Desenho e eventos ----------------
   let primeira = true;
   function render(anima) {
@@ -928,9 +1201,10 @@
     const L = lista(S.per);
     $('#bLimpar').disabled = semFiltro(S.fil) && S.wd < 0 && S.idx[S.per] === L.length - 1;
     const m = $('#main');
-    const html = (S.pg === 'magic' ? pgMagic() : S.pg === 'fluxos' ? pgFluxos() : pgPainel()) + `<div class="footer">Suporte B2C Nexus v${APP_VERSION} · dados até ${fmtData(D.ref)}</div>`;
+    const html = (S.pg === 'agora' ? pgAgora() : S.pg === 'magic' ? pgMagic() : S.pg === 'fluxos' ? pgFluxos() : pgPainel()) + `<div class="footer">Suporte B2C Nexus v${APP_VERSION} · dados até ${fmtData(D.ref)}</div>`;
     m.classList.toggle('anima', !!anima || primeira); primeira = false;
     m.innerHTML = html;
+    if (S.pg === 'agora') agRolar();
   }
   function trocaWd(w) {
     S.menu = null;
@@ -983,11 +1257,15 @@
       case 'ford': S.fOrd = k; render(); break;
       case 'abre': { const n = b.dataset.n; S.aberto.has(n) ? S.aberto.delete(n) : S.aberto.add(n); render(); break; }
       case 'fluxo': abrirFluxo(b.dataset.n); break;
+      case 'agbase': S.ag.base = k; render(); break;
+      case 'agmodo': S.ag.modo = k; render(); break;
+      case 'aggran': S.ag.gran = +k; render(); break;
+      case 'agrecarregar': AGerro = null; agCarregar(); render(); break;
     }
   });
   document.addEventListener('click', e => { if (S.menu && !e.target.closest('#main')) { S.menu = null; render(); } });
   document.addEventListener('keydown', e => {
-    if (!D || document.querySelector('.sheet-bg,.prev-bg') || /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
+    if (!D || S.pg === 'agora' || document.querySelector('.sheet-bg,.prev-bg') || /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
     if (e.key === 'ArrowLeft') irPer(S.idx[S.per] - 1); else if (e.key === 'ArrowRight') irPer(S.idx[S.per] + 1);
     else if (e.key === 'Escape' && S.menu) { S.menu = null; render(); }
   });
@@ -1080,7 +1358,8 @@
     else mostraErro('Não foi possível carregar os dados.', [erroRede ? 'Sem conexão ou arquivo data.zip não encontrado (' + erroRede.message + ').' : 'Arquivo data.zip não encontrado.']);
   }
   // testes automáticos e conferência
-  window.SNexus.interno = { processar, unzip, calc: (per, f) => calc(per, f || S.fil), IND, vet, S, get D() { return D; }, render, lista };
+  window.SNexus.interno = { processar, unzip, calc: (per, f) => calc(per, f || S.fil), IND, vet, S, get D() { return D; }, render, lista, agContas: () => agContas(), get AG() { return AG; }, AGI, medDe };
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js?v=' + APP_VERSION).catch(() => {});
+  agRelogio();
   iniciar();
 })();
