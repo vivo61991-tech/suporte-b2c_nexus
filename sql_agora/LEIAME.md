@@ -22,7 +22,7 @@ ETA e Regionais não são usadas.
 TXT separado por tabulação, cabeçalho na 1ª linha.
 
 ## Colunas
-`DIA` (AAAA-MM-DD) · `FAIXA` (HH:MI, início da faixa) · `CO` · `REDE` · `PRODUTO` · `TIPO_OS` · `QTD_ATENDIMENTOS` · `DEVIDO` · `INDEVIDO` · `IMPRODUTIVO` · `INDEFINIDO` · `ELEGIVEIS` · `USOU_ANTES` · `CG` · `RECHAMADAS` · `CORTE`
+`DIA` (AAAA-MM-DD) · `FAIXA` (HH:MI, início da faixa) · `CO` · `REDE` · `PRODUTO` · `TIPO_OS` · `DEFEITO` · `PROBLEMA` · `SOLUCAO` · `QTD_ATENDIMENTOS` · `DEVIDO` · `INDEVIDO` · `IMPRODUTIVO` · `INDEFINIDO` · `ELEGIVEIS` · `USOU_ANTES` · `CG` · `RECHAMADAS` · `CORTE`
 
 - **Resolvidos até a faixa** = acumulado de `QTD_ATENDIMENTOS` − acumulado de `RECHAMADAS` (a rechamada é contada na faixa em que a próxima ligação da mesma atividade entrou, no mesmo dia). Assim cada dia do histórico é visto como estava em cada horário.
 - **% Indevido** = `INDEVIDO` ÷ (`DEVIDO` + `INDEVIDO`) · **Usabilidade** = `USOU_ANTES` ÷ `ELEGIVEIS` · **% CG** = `CG` ÷ `QTD_ATENDIMENTOS`.
@@ -39,3 +39,7 @@ TXT separado por tabulação, cabeçalho na 1ª linha.
 - Acumulado do dia inteiro até 14:00 = extração com corte às 14:00 (inclusive rechamadas).
 - Referência (mesmo SELECT, 56 dias, tabelas de origem) = regra central; não inclui o dia simulado.
 - Os dois arquivos de simulação, rodados como estão, dão os mesmos resultados.
+
+### Versão com o fluxo (DEFEITO, PROBLEMA, SOLUCAO)
+Os três SELECTs agora trazem também o fluxo, para o quadro **Por fluxo** da página Agora. Os totais não mudam (a mesma conta, só separada por fluxo); conferido com dados sintéticos contra a regra da base central.
+O arquivo fica maior: quase cada atendimento vira uma linha (estimativa pela base D-1: ~3 mil linhas por dia, ~170 mil na referência de 56 dias, uns 25–30 MB em texto). Para subir no GitHub, mandar a referência **zipada**.
