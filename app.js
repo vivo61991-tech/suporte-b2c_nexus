@@ -2,7 +2,7 @@
    Dados: data.zip (data.txt do SELECT select_pwa_suporte_nexus_dia_mes.sql, separado por tabulação) */
 (function () {
   'use strict';
-  const APP_VERSION = '1.4.1';
+  const APP_VERSION = '1.5.0';
   window.SNexus = { versao: APP_VERSION };
   const $ = s => document.querySelector(s);
 
@@ -277,9 +277,11 @@
   let D = null, info = null, prob = null;
   const FIL0 = { CO: -1, REDE: -1, PRODUTO: -1, TIPO_OS: -1 };
   const FIL_NOME = { CO: 'CO', REDE: 'Rede', PRODUTO: 'Produto', TIPO_OS: 'Tipo OS' };
-  const S = { pg: 'painel', per: 'MES', idx: { DIA: -1, SEMANA: -1, MES: -1 }, fil: { ...FIL0 }, wd: -1, menu: null, info: new Set(), gTab: 'CO', gMet: 'vol', fxTab: 'DEFEITO', fxMet: 'vol', fxOutros: false, aberto: new Set(), dTab: 'up', fOrd: 'vol', faixa: false, tabTodos: false };
-  // o app sempre abre no Painel, na visão por Mês: nada da sessão anterior é lembrado
+  const S = { pg: 'agora', per: 'MES', idx: { DIA: -1, SEMANA: -1, MES: -1 }, fil: { ...FIL0 }, wd: -1, menu: null, info: new Set(), gTab: 'CO', gMet: 'vol', fxTab: 'DEFEITO', fxMet: 'vol', fxOutros: false, aberto: new Set(), dTab: 'up', fOrd: 'vol', faixa: false, tabTodos: false };
+  // o app sempre abre no Agora (página principal); no Painel, a visão por Mês. Nada da sessão anterior é lembrado.
+  // ?pg=painel|magic|fluxos|agora abre direto numa página (links e testes)
   try { localStorage.removeItem('sn-estado'); } catch (e) { /* sem armazenamento */ }
+  try { const pq = new URLSearchParams(location.search).get('pg'); if (['painel', 'magic', 'fluxos', 'agora'].includes(pq)) S.pg = pq; } catch (e) { /* ignora */ }
 
   // grupos com conta própria (lista "por grupo" e por funcionalidade)
   const GRUPOS = ['CO', 'PRODUTO', 'REDE', 'TIPO_OS', 'FUNCIONALIDADE'];
@@ -1064,7 +1066,7 @@
     if (i0 < 0) { i0 = 0; i1 = bins.length - 1; }
     i0 = Math.min(i0, ob); i1 = Math.max(i1, Math.min(ob, bins.length - 1));
     const hoje = agVet(A, dA, 0, NF, hojeCorte), refCorte = ds.map(d => agVet(R, d, 0, NF, corte)), refDia = ds.map(d => agVet(R, d, 0, NF, null));
-    return { corte, bins: bins.slice(i0, i1 + 1), ob, frac, hoje, refCorte, refDia, nDias: ds.length };
+    return { corte, hojeCorte, dA, ds, bins: bins.slice(i0, i1 + 1), ob, frac, hoje, refCorte, refDia, nDias: ds.length };
   }
   const medDe = (vs, f) => mediana(vs.map(f).filter(x => x != null && isFinite(x)));
 
@@ -1158,6 +1160,50 @@
       ${infoBtn('ag' + k, info + `<p>A cor de cada barra compara com a ${esc(agBaseTxt())} naquele mesmo intervalo: até 10% pior é Em atenção; mais que isso, Crítico. A faixa em andamento aparece hachurada.</p>`)}
     </div>`;
   }
+  // ---- Por grupo (Agora): cada CO / Produto / Rede / Tipo de OS até o corte × o esperado do grupo no mesmo horário ----
+  S.agG = { tab: 'CO', met: 'vol' };
+  function agPorValor(ds, k, dias, corte) {           // valor -> um vetor de 9 quantidades por dia, até o corte
+    const fn = AG_DIM.map(c => S.fil[c] >= 0 ? norm(D.V[c][S.fil[c]]) : null), pos = new Map(dias.map((d, i) => [d, i])), out = new Map();
+    const { F, Dd, dims, M } = ds;
+    for (let i = 0; i < ds.n; i++) {
+      const di = pos.get(Dd[i]); if (di === undefined) continue;
+      let ok = true; for (let q = 0; q < 4; q++) if (fn[q] !== null && dims[q][i] !== fn[q]) { ok = false; break; }
+      if (!ok) continue;
+      const ini = F[i] * 15; if (ini >= corte.min) continue;
+      const p = ini + 15 > corte.min ? (corte.min - ini) / 15 : 1, v = dims[k][i];
+      let a = out.get(v); if (!a) { a = new Float64Array(dias.length * NM); out.set(v, a); }
+      const o = di * NM, m = i * NM; for (let x = 0; x < NM; x++) a[o + x] += M[m + x] * p;
+    }
+    return out;
+  }
+  function agGrupos(c) {
+    const g = S.agG, k = AG_DIM.indexOf(g.tab), I = g.met === 'vol' ? AGI.vol : AGI[g.met];
+    const hj = agPorValor(AG.a, k, [c.dA], c.hojeCorte), rf = agPorValor(AG.r, k, c.ds, c.corte);
+    const nomeDe = key => key === norm(NI) ? NI : (AG.uni[g.tab].get(key) || key);
+    const itens = [...new Set([...hj.keys(), ...rf.keys()])].map(key => {
+      const h = hj.get(key) || new Float64Array(NM), r = rf.get(key), refs = r ? c.ds.map((d, i) => r.subarray(i * NM, (i + 1) * NM)) : [];
+      const v = I.f(h), med = refs.length ? medDe(refs, I.f) : null, nome = nomeDe(key);
+      return { key, nome, n: h[0], v, med, idx: D.V[g.tab].findIndex(x => norm(x) === key) };
+    }).filter(x => x.n > 0 || (x.med || 0) > 0);
+    itens.sort((a, b) => ehNI(a.nome) - ehNI(b.nome) || (g.met === 'vol' ? b.n - a.n : (b.v ?? -1) - (a.v ?? -1) || b.n - a.n));
+    const escala = Math.max(...itens.map(x => Math.max(x.v || 0, x.med || 0)), g.met === 'vol' ? 1 : 0.01) * 1.08;
+    const lin = itens.map(x => {
+      const pouco = g.met !== 'vol' && x.n < POUCO, st = pouco ? 'na' : sta(x.v, x.med, I.maior), sel = x.idx >= 0 && S.fil[g.tab] === x.idx;
+      const val = g.met === 'vol' ? fmtInt(x.n) : pct(x.v), esp = x.med == null ? '—' : g.met === 'vol' ? fmtInt(x.med) : pct(x.med);
+      const dif = x.med == null || x.v == null ? '' : g.met === 'vol' ? (x.med ? `${x.v >= x.med ? '+' : '−'}${pct(Math.abs(x.v / x.med - 1), 0)}` : '') : `${x.v >= x.med ? '▲' : '▼'} ${pp(x.v - x.med)}`;
+      const tag = x.idx >= 0 ? `button class="gi${sel ? ' sel' : ''}" data-act="gsel" data-k="${g.tab}" data-v="${x.idx}"` : 'div class="gi"';
+      return `<${tag}><span class="gt"><span class="gn"><b>${esc(x.nome)}</b><small>esperado ${esp}${g.met !== 'vol' ? ` · ${fmtInt(x.n)} acion.` : ''}</small></span><span class="gv c-${st}">${val}<small>${dif}</small></span></span>
+        <span class="gtr"><i style="width:${(x.v || 0) / escala * 100}%;background:${COR[st]}"></i>${x.med != null ? `<em class="gref" style="left:${x.med / escala * 100}%"></em>` : ''}</span></${tag.split(' ')[0]}>`;
+    }).join('');
+    return `<div class="card" id="cAgGrupos">
+      <div class="ch"><h2>Por grupo <small>· até ${fmtHM(c.corte.min)}</small></h2></div>
+      <div class="seg abas">${GTAB.map(([kk, n]) => `<button data-act="aggtab" data-k="${kk}" class="${g.tab === kk ? 'on' : ''}">${n}</button>`).join('')}</div>
+      <div class="met"><div class="seg mini">${GMET.map(([kk, n]) => `<button data-act="aggmet" data-k="${kk}" class="${g.met === kk ? 'on' : ''}">${n}</button>`).join('')}</div></div>
+      <div class="gl">${lin || '<div class="vazio2">Sem acionamentos até este horário.</div>'}</div>
+      <div class="gleg"><i></i>traço = esperado do grupo neste horário (${esc(agBaseTxt())})</div>
+      ${infoBtn('aggrupos', `<p>Cada grupo até ${fmtHM(c.corte.min)} comparado com o <b>próprio esperado</b> no mesmo horário (${esc(agBaseTxt())}). A cor segue a regra do app: até 10% pior que o esperado é Em atenção; mais que isso, Crítico. Em Acionamentos, mais que o esperado é pior.</p><p>${g.met === 'vol' ? '' : `Grupos com menos de ${POUCO} acionamentos ficam cinza. `}Toque num grupo para filtrar o app inteiro por ele.</p>`)}
+    </div>`;
+  }
   function agTabela(c) {
     const acum = false, linhas = c.bins.filter(x => !x.futuro).reverse();
     const cel = (v, med, maior, n) => v == null ? '—' : `<span class="pill ${sta(v, med, maior)}">${n ? fmtInt(v) : pct(v)}</span>`;
@@ -1177,7 +1223,7 @@
     }
     const c = agContas();
     if (!c.nDias) return agControles() + '<div class="card vazio">Sem dias de referência para comparar.</div>';
-    return agControles() + agFaixa(c) + agCardVol(c) + agCardInd(c, 'indev') + agCardInd(c, 'resol') + agCardInd(c, 'usab') + agCardInd(c, 'cg') + agTabela(c);
+    return agControles() + agFaixa(c) + agCardVol(c) + agCardInd(c, 'indev') + agCardInd(c, 'resol') + agCardInd(c, 'usab') + agCardInd(c, 'cg') + agGrupos(c) + agTabela(c);
   }
   // leva a rolagem dos gráficos largos (15 e 30 min) até o agora
   function agRolar() {
@@ -1262,6 +1308,8 @@
       case 'abre': { const n = b.dataset.n; S.aberto.has(n) ? S.aberto.delete(n) : S.aberto.add(n); render(); break; }
       case 'fluxo': abrirFluxo(b.dataset.n); break;
       case 'agbase': S.ag.base = k; render(); break;
+      case 'aggtab': S.agG.tab = k; render(); break;
+      case 'aggmet': S.agG.met = k; render(); break;
       case 'agmodo': S.ag.modo = k; render(); break;
       case 'aggran': S.ag.gran = +k; render(); break;
       case 'agcorte': { const mm = +b.dataset.m; S.ag.corteSel = mm < 0 || !AG || mm >= agCorte().min ? null : mm; render(); if (S.ag.corteSel != null) toast(`Vendo até ${fmtHM(mm)}`); break; }
@@ -1300,7 +1348,7 @@
     if (aberto) { aberto.remove(); return; }                    // janela, calendário, imagem ou a própria pergunta
     if (S.menu) { S.menu = null; render(); return; }            // lista de opções aberta
     if (!D) { perguntaSair(); return; }
-    if (S.pg !== 'painel') { S.pg = 'painel'; render(true); window.scrollTo(0, 0); return; }
+    if (S.pg !== 'agora') { S.pg = 'agora'; render(true); window.scrollTo(0, 0); return; }   // a página principal é o Agora
     perguntaSair();
   });
   try { history.replaceState({ sn: 'base' }, ''); } catch (e) { /* ignora */ }

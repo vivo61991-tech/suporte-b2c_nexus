@@ -27,9 +27,9 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png?v=3">
 <link rel="apple-touch-icon" href="icon-192.png?v=3">
-<link rel="stylesheet" href="app.css?v=1.4.1">
+<link rel="stylesheet" href="app.css?v=1.5.0">
 </head>
-<body class="pg-painel">
+<body class="pg-agora">
 <header><div class="wrap"><div class="hrow">
   <h1>Suporte B2C Nexus</h1>
   <button class="ib" id="bLimpar" aria-label="Limpar filtros: voltar para a data mais recente e tirar os filtros" title="Limpar filtros" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h14l-5.5 6.5V17l-3 2v-8.5z"/><path d="M16 14l5 5M21 14l-5 5"/></svg></button>
@@ -37,10 +37,10 @@
 <div class="sub"><div class="wrap"><div class="seg" id="segPer"><button data-per="DIA">Dia</button><button data-per="SEMANA">Semana</button><button data-per="MES">Mês</button></div></div></div>
 <main class="wrap" id="main"><div class="card vazio">Carregando os dados…</div></main>
 <nav class="bnav" id="nav" aria-label="Páginas"><div class="wrap">
-  <button data-pg="painel" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect class="ch" x="3" y="11" width="4.5" height="9" rx="1.2"/><rect class="ch" x="9.75" y="4" width="4.5" height="16" rx="1.2"/><rect class="ch" x="16.5" y="13" width="4.5" height="7" rx="1.2"/></svg><span>Painel</span></button>
+  <button data-pg="agora" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2" stroke-width="2.2"/></svg><span>Agora</span></button>
+  <button data-pg="painel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect class="ch" x="3" y="11" width="4.5" height="9" rx="1.2"/><rect class="ch" x="9.75" y="4" width="4.5" height="16" rx="1.2"/><rect class="ch" x="16.5" y="13" width="4.5" height="7" rx="1.2"/></svg><span>Painel</span></button>
   <button data-pg="magic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20L14.5 9.5"/><rect class="ch" x="13.2" y="5.3" width="5.5" height="5.5" rx="1" transform="rotate(45 15.95 8.05)"/><path d="M19 2.5v3M17.5 4h3M5 4.5v2.5M3.75 5.75h2.5M20 15v2.5M18.75 16.25h2.5"/></svg><span>MagicTool</span></button>
   <button data-pg="fluxos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect class="ch" x="2.5" y="9" width="6" height="6" rx="1.5"/><rect class="ch" x="15.5" y="3" width="6" height="6" rx="1.5"/><rect class="ch" x="15.5" y="15" width="6" height="6" rx="1.5"/><path d="M8.5 12h3.5M12 6v12M12 6h3.5M12 18h3.5"/></svg><span>Fluxos</span></button>
-  <button data-pg="agora"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2" stroke-width="2.2"/></svg><span>Agora</span></button>
 </div></nav>
 <button class="fab" id="fabShare" aria-label="Compartilhar a imagem da página" title="Compartilhar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="M8.3 10.8l7.4-4.4M8.3 13.2l7.4 4.4"/></svg></button>
 <div class="toast" id="toast"></div>
@@ -64,5 +64,5 @@
   setTimeout(function () { aviso('Demorou demais para abrir. Normalmente é uma versão antiga do app guardada no aparelho.'); }, 30000);
 })();
 </script>
-<script src="app.js?v=1.4.1"></script>
+<script src="app.js?v=1.5.0"></script>
 </body></html>

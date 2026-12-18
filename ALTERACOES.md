@@ -2,6 +2,12 @@
 
 Lista acumulada de todas as versões, da mais nova para a mais antiga.
 
+## 1.5.0 — Agora vira a página principal e ganha "Por grupo"
+**Agora**
+- Agora é o **1º botão do menu** (à esquerda) e o app **sempre abre nele**. O botão voltar do celular leva para o Agora e, ali, pergunta se deseja sair.
+- Novo quadro **Por grupo** com as abas **CO, Produto, Rede e Tipo de OS** e as medidas **Acionamentos, Resolutividade e % Indevido**; sempre começa em **CO + Acionamentos**. Cada grupo é comparado com o **próprio esperado no mesmo horário** (traço na barra) e a barra fica verde, laranja ou rosa. Em Acionamentos, acima do esperado é pior (até 10% acima = Em atenção; mais = Crítico). Tocar num grupo filtra o app inteiro.
+- Para abrir direto em outra página: `?pg=painel`, `?pg=magic` ou `?pg=fluxos` no link.
+
 ## 1.4.1 — Agora: escolher o horário, tipos em barras e ícone REC
 **Agora**
 - **Por tipo** (devido, indevido, improdutivo, indefinido) virou barras horizontais com o **traço do esperado** e as cores Normal / Em atenção / Crítico, como nos outros quadros.
