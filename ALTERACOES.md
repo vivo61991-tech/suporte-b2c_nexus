@@ -2,6 +2,15 @@
 
 Lista acumulada de todas as versões, da mais nova para a mais antiga.
 
+## 1.7.0 — Agora: filtro por status e horário escolhido nos dois sentidos
+**Por grupo e Por fluxo**
+- Cápsulas **Todos · Normal · Em atenção · Crítico**, com a quantidade de cada status. Tocar numa mostra só os itens daquele status (no Por fluxo, todos eles, sem agrupar em Outros); tocar de novo ou em Todos volta para a lista completa.
+
+**Horário escolhido (correção)**
+- Antes, ao tocar numa barra anterior, as barras seguintes sumiam e não dava para avançar de novo. Agora elas continuam no gráfico **mais claras, com a mesma cor**, e podem ser tocadas para avançar. A barra do horário atual volta para o agora.
+- O intervalo escolhido fica destacado (faixa lilás e "vendo até HH:MM"), e uma linha tracejada clara marca onde está o agora.
+- Na tabela, as linhas depois do horário escolhido também ficam claras e tocáveis (a do horário atual leva a marca "agora").
+
 ## 1.6.0 — Agora: Por fluxo
 **Agora**
 - Novo quadro **Por fluxo** com as abas **Defeito, Problema e Solução** e as medidas **Acionamentos, Resolutividade e % Indevido**; sempre começa em **Defeito + Acionamentos**. Cada item é comparado com o **próprio esperado no mesmo horário** (traço) e ganha a cor Normal / Em atenção / Crítico; em Acionamentos, acima do esperado é pior. Item que normalmente não aparece naquele horário vem marcado como **novo**.

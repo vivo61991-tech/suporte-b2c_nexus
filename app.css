@@ -339,3 +339,17 @@ body.pg-agora .sub{display:none}
 .prev .acoes .btn{flex:1;margin:0}
 .carregando{display:flex;flex-direction:column;align-items:center;gap:10px}
 .carregando i{width:28px;height:28px;border-radius:50%;border:3px solid var(--p100);border-top-color:var(--p700);animation:gira 1s linear infinite}
+
+/* 1.7.0 · cápsulas de status (Por grupo / Por fluxo) e intervalos depois do horário escolhido */
+.stcaps{display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));gap:6px;margin:10px 0 2px}
+.stc{display:flex;align-items:center;justify-content:center;gap:5px;min-width:0;font-size:12px;font-weight:650;color:var(--p700);background:var(--p50);border:1px solid var(--p100);border-radius:999px;padding:6px 9px;cursor:pointer;white-space:nowrap;line-height:1.2}
+.stc i{width:8px;height:8px;border-radius:50%;flex:none}
+.stc b{font-weight:800}
+.stc.on{color:#fff;background:var(--p700);border-color:var(--p700)}
+.stc.ok.on{background:#99CC33;border-color:#99CC33;color:#23320b}
+.stc.warn.on{background:#FF9901;border-color:#FF9901;color:#3a2300}
+.stc.bad.on{background:#EC357D;border-color:#EC357D}
+.stc.on i{background:#fff!important}
+@media (max-width:420px){.stc{font-size:11.5px;padding:6px 6px;gap:4px}.stcaps{gap:5px}}
+@media (max-width:360px){.stc{font-size:10.5px;padding:6px 4px;gap:3px}.stcaps{gap:4px}}
+#cAgTab tr.apos td{opacity:.45}
