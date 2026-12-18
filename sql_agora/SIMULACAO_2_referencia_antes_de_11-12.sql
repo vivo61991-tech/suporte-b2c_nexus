@@ -1,23 +1,23 @@
 /* =====================================================================
-   PWA Suporte Nexus — AGORA (tempo real) · VERSÃO DE SIMULAÇÃO
-   Atualização: a cada 3 minutos (MAPI)
+   PWA Suporte Nexus — ATENDIMENTOS EM FAIXAS DE 15 MINUTOS
+   com a regra do MagicTool, a rechamada e o CG já aplicados
 
-   Aplica a MESMA regra da base centralizada (VM_ANALYT_NEXUS_CENTRAL)
-   nos atendimentos do dia, até o horário de corte, e devolve o volume
-   de cada faixa de 15 minutos.
+   UM SELECT SÓ, usado de dois jeitos (muda apenas o bloco PARAMETRO):
+     AGORA        hoje até o horário atual          a cada 3 min
+                  DT_INI = TRUNC(SYSDATE)  DT_FIM = TRUNC(SYSDATE) + 1  DT_CORTE = SYSDATE
+     REFERÊNCIA   os 56 dias anteriores (8 semanas)  1 vez por dia
+                  DT_INI = TRUNC(SYSDATE) - 56  DT_FIM = TRUNC(SYSDATE)  DT_CORTE = TRUNC(SYSDATE)
 
-   Tabelas usadas (trocar pelos nomes do servidor onde a consulta rodar):
+   Lê direto as tabelas de origem (não depende da base centralizada do
+   IPTBM). Trocar pelos nomes do servidor onde a consulta rodar:
      PORTALINTEGRA_TABULADOR_B2C  tabulações do Nexus
-     TB_REGRA_MAGIC_NEXUS         regras do MagicTool (cópia da tabela do IPTBM)
+     TB_REGRA_MAGIC_NEXUS         regras do MagicTool (~200 linhas; cópia da tabela do IPTBM)
      B2C_SUPORTE_MAGIC_M          log de uso do MagicTool
      ANALYT_COLABORADORES_HIST    colaboradores (para o CO do operador)
-
-   Parâmetros (bloco PARAMETRO):
-     DT_DIA    dia analisado       produção: TRUNC(SYSDATE)
-     DT_CORTE  horário de corte    produção: SYSDATE
+   A regra é a mesma da base centralizada (elegibilidade pelos 4 campos,
+   Beatrix, primeira execução, 10 minutos, TIPO, rechamada, CG).
    O log do MagicTool é gravado 3 horas à frente do Nexus (ajuste de
-   -3h). Se no servidor de produção o fuso for outro, ajustar em
-   MAGIC_LOG.
+   -3h em MAGIC_LOG); conferir o fuso no servidor de produção.
 
    Saída: uma linha por DIA + FAIXA (início da faixa de 15 min) + CO +
    REDE + PRODUTO + TIPO_OS, com as quantidades:
@@ -26,21 +26,21 @@
      ELEGIVEIS         fluxos com funcionalidade no MagicTool
      USOU_ANTES        elegíveis em que o técnico usou a funcionalidade antes de ligar
      CG                acionaram o Centro de Gerência (ID_GPS preenchido)
-     RECHAMADAS        ligações do dia que ganharam uma rechamada NESTA faixa
-                       (resolvidos até a faixa = acumulado de QTD - acumulado de RECHAMADAS)
+     RECHAMADAS        ligações que ganharam uma rechamada NESTA faixa (mesmo dia)
+                       resolvidos até a faixa = acumulado de QTD - acumulado de RECHAMADAS
+     CORTE             horário da foto
    ===================================================================== */
 WITH
 PARAMETRO AS (
-    /* SIMULAÇÃO: a sexta-feira passada (11/12/2026) como se fosse hoje, dia inteiro.
-       O app corta no horário do relógio. Em produção volta a ser:
-         TRUNC(SYSDATE) AS DT_DIA,  SYSDATE AS DT_CORTE */
+    /* SIMULAÇÃO · REFERÊNCIA: os 56 dias antes de 11/12/2026 (sem a própria sexta) */
     SELECT
-        DATE '2026-12-11' AS DT_DIA,
-        DATE '2026-12-12' AS DT_CORTE
+        DATE '2026-12-11' - 56 AS DT_INI,
+        DATE '2026-12-11' AS DT_FIM,
+        DATE '2026-12-11' AS DT_CORTE
     FROM DUAL
 ),
 
-/* Tabulações do dia (validadas) com a funcionalidade exigida pela regra */
+/* Tabulações do período (validadas) com a funcionalidade exigida pela regra */
 CONSULTA_BASE AS (
     SELECT *
     FROM (
@@ -91,15 +91,15 @@ CONSULTA_BASE AS (
            AND B2C.SOLUCAO = NEXUS.SOLUCAO_APLICADA
 
         WHERE
-            B2C.DATA_INICIO >= P.DT_DIA
-            AND B2C.DATA_INICIO < P.DT_DIA + 1
+            B2C.DATA_INICIO >= P.DT_INI
+            AND B2C.DATA_INICIO < P.DT_FIM
             AND B2C.DATA_INICIO < P.DT_CORTE
             AND B2C.VALIDADO = 1
     )
     WHERE RN = 1
 ),
 
-/* Log do MagicTool só das atividades do dia e só até o corte (o que ainda não aconteceu não conta) */
+/* Log do MagicTool só das atividades do período e só até o corte (o que ainda não aconteceu não conta) */
 MAGIC_LOG AS (
     SELECT
         M.ACTIVITY_ID,
@@ -260,7 +260,8 @@ ATENDIMENTO AS (
 ),
 
 /* Rechamada: a próxima ligação da mesma atividade, no mesmo dia.
-   Uma ligação deixa de ser "Resolvido" no horário em que a seguinte entra. */
+   Uma ligação deixa de ser "Resolvido" no horário em que a seguinte entra,
+   então cada dia do histórico pode ser visto como estava em qualquer horário. */
 RECHAMADA AS (
     SELECT
         A.ID_TABULACAO,
@@ -270,6 +271,7 @@ RECHAMADA AS (
     JOIN ATENDIMENTO B
         ON B.ATIVIDADE = A.ATIVIDADE
        AND B.DATA_FIM > A.DATA_FIM
+       AND TRUNC(B.DATA_INICIO) = TRUNC(A.DATA_INICIO)
     GROUP BY A.ID_TABULACAO
 ),
 
