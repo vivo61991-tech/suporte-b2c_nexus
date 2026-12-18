@@ -2,6 +2,15 @@
 
 Lista acumulada de todas as versões, da mais nova para a mais antiga.
 
+## 1.4.1 — Agora: escolher o horário, tipos em barras e ícone REC
+**Agora**
+- **Por tipo** (devido, indevido, improdutivo, indefinido) virou barras horizontais com o **traço do esperado** e as cores Normal / Em atenção / Crítico, como nos outros quadros.
+- **Tocar numa barra anterior do gráfico ou numa linha da tabela** mostra a página inteira como estava no fim daquele intervalo (todas as contas recalculadas naquele horário). Um aviso "Vendo até HH:MM" fica no topo com o botão **Voltar para agora**.
+- A tabela segue o controle de **15 min / 30 min / 1 hora** e marca o horário escolhido.
+
+**Ícone**
+- Ganhou a bolinha de **REC** (vermelha com contorno branco) no canto superior esquerdo, que indica app de monitoramento em tempo real. Ficou à esquerda porque os ramos do ícone ocupam o lado direito.
+
 ## 1.4.0 — página Agora (tempo real)
 **Agora (nova, 4ª opção do menu)**
 - Mostra o dia de hoje até o horário atual comparado com o histórico no **mesmo horário** (pedido: acompanhar em tempo real se o dia está dentro do comportamento esperado).

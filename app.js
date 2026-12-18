@@ -2,7 +2,7 @@
    Dados: data.zip (data.txt do SELECT select_pwa_suporte_nexus_dia_mes.sql, separado por tabulação) */
 (function () {
   'use strict';
-  const APP_VERSION = '1.4.0';
+  const APP_VERSION = '1.4.1';
   window.SNexus = { versao: APP_VERSION };
   const $ = s => document.querySelector(s);
 
@@ -931,7 +931,7 @@
   const AG_DIM = ['CO', 'REDE', 'PRODUTO', 'TIPO_OS'];
   const AG_SEM = 8, AG_CORR = 28;                        // últimas 8 vezes do mesmo dia da semana · últimos 28 dias
   let AG = null, AGcarga = null, AGerro = null, agTimer = null;
-  S.ag = { base: 'sem', modo: 'faixa', gran: 60 };
+  S.ag = { base: 'sem', modo: 'faixa', gran: 60, corteSel: null };   // corteSel: horário escolhido ao tocar numa barra/linha anterior
 
   async function lerArquivo(url) {
     const res = await fetch(url + '?t=' + Date.now(), { cache: 'no-store' });
@@ -1043,18 +1043,20 @@
   const agBaseTxt = () => S.ag.base === 'sem' ? `mediana das últimas ${AG_SEM} ${WDP[wdDe(AG.dia)]}` : `mediana dos últimos ${AG_CORR} dias`;
   // todas as contas da página para o filtro, a base e o corte atuais
   function agContas() {
-    const corte = agCorte(), A = agSoma(AG.a, AG.a.dias.length), R = agSoma(AG.r, AG.r.dias.length), dA = AG.a.dias.indexOf(AG.dia), ds = agDias();
+    const vivo = agCorte(), sel = S.ag.corteSel != null && S.ag.corteSel < vivo.min;
+    const corte = sel ? { sim: vivo.sim, min: S.ag.corteSel, sel: true } : vivo, A = agSoma(AG.a, AG.a.dias.length), R = agSoma(AG.r, AG.r.dias.length), dA = AG.a.dias.indexOf(AG.dia), ds = agDias();
     // hoje: em simulação a faixa aberta entra proporcional; em produção os dados já são parciais
-    const hojeCorte = corte.sim ? corte : { min: corte.min + 15 - (corte.min % 15) };
-    const g = S.ag.gran, b = g / 15, nB = NF / b, ob = Math.floor(corte.min / g), frac = (corte.min - ob * g) / g;
+    const hojeCorte = corte.sim || corte.sel ? corte : { min: corte.min + 15 - (corte.min % 15) };
+    // último intervalo com tempo antes do corte; se o corte cai na virada, ele está completo (não fica hachurado)
+    const g = S.ag.gran, b = g / 15, nB = NF / b, ob = Math.max(0, Math.ceil(corte.min / g) - 1), frac = (corte.min - ob * g) / g;
     const bins = [];
     for (let i = 0; i < nB; i++) {
-      const f0 = i * b, f1 = f0 + b, aberto = i === ob, futuro = i > ob;
-      const hj = futuro ? null : agVet(A, dA, f0, f1, aberto ? hojeCorte : null);
-      const hjAc = futuro ? null : agVet(A, dA, 0, f1, aberto ? hojeCorte : null);
-      const ref = ds.map(d => agVet(R, d, f0, f1, aberto ? corte : null)), refCheio = aberto ? ds.map(d => agVet(R, d, f0, f1, null)) : ref;
-      const refAc = ds.map(d => agVet(R, d, 0, f1, aberto ? corte : null)), refAcCheio = aberto ? ds.map(d => agVet(R, d, 0, f1, null)) : refAc;
-      bins.push({ i, ini: i * g, aberto, futuro, hj, hjAc, ref, refCheio, refAc, refAcCheio });
+      const f0 = i * b, f1 = f0 + b, ult = i === ob, aberto = ult && frac < 1, futuro = i > ob;
+      const hj = futuro ? null : agVet(A, dA, f0, f1, ult ? hojeCorte : null);
+      const hjAc = futuro ? null : agVet(A, dA, 0, f1, ult ? hojeCorte : null);
+      const ref = ds.map(d => agVet(R, d, f0, f1, ult ? corte : null)), refCheio = aberto ? ds.map(d => agVet(R, d, f0, f1, null)) : ref;
+      const refAc = ds.map(d => agVet(R, d, 0, f1, ult ? corte : null)), refAcCheio = aberto ? ds.map(d => agVet(R, d, 0, f1, null)) : refAc;
+      bins.push({ i, ini: i * g, fim: i * g + g, ult, aberto, futuro, hj, hjAc, ref, refCheio, refAc, refAcCheio });
     }
     // faixa visível: do primeiro ao último intervalo com movimento (hoje ou na referência)
     const temMov = x => (x.hj && x.hj[0] > 0) || x.refCheio.some(v => v[0] > 0);
@@ -1068,6 +1070,7 @@
 
   function agFaixa(c) {
     const tx = c.corte.sim ? `Simulação: ${diaCurto(AG.dia)} como se fosse hoje` : 'Ao vivo';
+    if (c.corte.sel) return `<div class="agsel"><span>Vendo até <b>${fmtHM(c.corte.min)}</b>, como se fosse esse horário</span><button class="chip" data-act="agcorte" data-m="-1">Voltar para agora</button></div>`;
     if (AGerro) return `<div class="bstrip bad"><button>${IC.al}<span class="tx">Atualização falhou: mostrando a última foto</span><span class="ate">${fmtHM(c.corte.min)}</span></button></div>`;
     return `<div class="bstrip ${c.corte.sim ? 'warn' : ''}"><button data-act="faixa" aria-expanded="false">${c.corte.sim ? IC.al : IC.ok}<span class="tx">${esc(tx)}</span><span class="ate">foto às ${fmtHM(c.corte.min)}</span></button></div>`;
   }
@@ -1101,12 +1104,13 @@
         if (rotulos || x.aberto) s += `<text x="${cx}" y="${Y(v.hv) - 4}" text-anchor="middle" font-size="${cw < 26 ? 7.5 : 8.5}" font-weight="${x.aberto ? 800 : 650}" fill="#1f1530" ${halo}>${agFmt(v.hv, mt.n)}</text>`;
       }
       if (v.medCheio != null) pts.push(`${cx},${Y(v.medCheio)}`);
+      if (!x.futuro) s += `<rect class="col" data-act="agcorte" data-m="${x.fim}" x="${j * cw}" y="0" width="${cw}" height="${H + 20}" fill="transparent"/>`;
       const rot = S.ag.gran === 60 ? `${x.ini / 60}h` : fmtHM(x.ini);
-      if (S.ag.gran === 60 || x.ini % 60 === 0 || x.aberto) s += `<text x="${cx}" y="${H + 14}" text-anchor="middle" font-size="9.5" font-weight="${x.aberto ? 800 : 600}" fill="${x.aberto ? '#642A90' : '#5b5068'}">${rot}</text>`;
+      if (S.ag.gran === 60 || x.ini % 60 === 0 || x.ult) s += `<text x="${cx}" y="${H + 14}" text-anchor="middle" font-size="9.5" font-weight="${x.ult ? 800 : 600}" fill="${x.ult ? '#642A90' : '#5b5068'}">${rot}</text>`;
     });
     if (pts.length > 1) s += `<polyline points="${pts.join(' ')}" fill="none" stroke="#3a2d4a" stroke-width="1.4" stroke-dasharray="5 4"/>`;
-    const jA = vals.findIndex(v => v.x.aberto);
-    if (jA >= 0) { const xa = jA * cw + cw * c.frac; s += `<line x1="${xa}" x2="${xa}" y1="4" y2="${H}" stroke="#642A90" stroke-width="1.5"/><text x="${xa + 3}" y="12" font-size="9" font-weight="800" fill="#642A90">agora ${fmtHM(c.corte.min)}</text>`; }
+    const jA = vals.findIndex(v => v.x.ult);
+    if (jA >= 0) { const xa = jA * cw + cw * c.frac, esq = xa > (n * cw) - 80; s += `<line x1="${xa}" x2="${xa}" y1="4" y2="${H}" stroke="#642A90" stroke-width="1.5"/><text x="${esq ? xa - 3 : xa + 3}" y="12" font-size="9" font-weight="800" fill="#642A90" text-anchor="${esq ? 'end' : 'start'}">${c.corte.sel ? 'corte' : 'agora'} ${fmtHM(c.corte.min)}</text>`; }
     s += '</svg>';
     return `<div class="agscroll">${s}</div>`;
   }
@@ -1125,15 +1129,15 @@
     return `<div class="card" id="cAgVol">
       <div class="navrow" style="justify-content:space-between"><b style="font-size:18px">${esc(diaCurto(AG.dia))} · ${fmtHM(c.corte.min)}</b><span class="livre${c.corte.sim ? ' sim' : ''}"><i></i>${c.corte.sim ? 'Simulação' : 'Ao vivo'}</span></div>
       ${capsulas()}
-      <div class="divi" style="margin-top:10px"><div class="lbl2"><span class="lbl">Acionamentos até agora</span></div>
+      <div class="divi" style="margin-top:10px"><div class="lbl2"><span class="lbl">Acionamentos até ${c.corte.sel ? fmtHM(c.corte.min) : 'agora'}</span></div>
       <div class="hero"><span class="big num">${fmtInt(v)}</span><span class="pill ${st}">${STXT[st]}</span></div>
       ${agComp(v, med, I)}
       ${proj != null ? `<div class="prog"><i style="width:${Math.min(100, v / Math.max(proj, medDia || 0) * 100)}%;background:${COR[st]}"></i><em style="left:${Math.min(100, med / Math.max(proj, medDia || 0) * 100)}%"></em></div>` : ''}
       <div class="stats"><div class="st"><div class="k">Projeção do dia</div><div class="v">${proj != null ? fmtInt(proj) : '—'}</div>${proj != null && medDia ? `<div class="x ${proj > medDia ? 'c-bad' : 'c-ok'}">${proj >= medDia ? '+' : '−'}${pct(Math.abs(proj / medDia - 1), 0)}</div>` : ''}</div><div class="st"><div class="k">Esperado do dia</div><div class="v">${medDia != null ? fmtInt(medDia) : '—'}</div></div><div class="st"><div class="k">Falta para fechar</div><div class="v">${proj != null ? fmtInt(Math.max(0, proj - v)) : '—'}</div></div></div></div>
       <div class="divi"><div class="lbl2"><span class="lbl">Acionamentos · ${acum ? 'acumulado' : S.ag.gran === 60 ? 'por hora' : `a cada ${S.ag.gran} min`}</span></div>${agChart(c, 'vol')}${agLeg()}</div>
-      <div class="divi"><div class="lbl2"><span class="lbl">Por tipo até agora</span></div>
-      <div class="quatro">${tipos.map(t => `<div style="border-left:4px solid ${TIPO_COR[t.k]}"><span>${TIPO_NOME[t.k]}</span><b class="num">${fmtInt(t.q)}</b><em>esperado ${t.e != null ? fmtInt(t.e) : '—'}</em></div>`).join('')}</div></div>
-      ${infoBtn('agvol', `<p><b>Esperado até agora</b> = ${esc(agBaseTxt())}, cada dia somado até o mesmo horário (a faixa em andamento entra proporcional aos minutos já passados).</p><p><b>Projeção do dia</b> = acionamentos até agora × (esperado do dia ÷ esperado até agora). Se o dia está 10% acima do normal neste horário, a projeção fecha 10% acima.</p><p>Mais acionamentos que o esperado é pior: até 10% acima é Em atenção; mais que isso, Crítico.</p>`)}
+      <div class="divi"><div class="lbl2"><span class="lbl">Por tipo até ${fmtHM(c.corte.min)}</span><span class="lbl lsum">traço = esperado</span></div>
+      <div class="gl">${(() => { const esc_ = Math.max(1, ...tipos.map(t => Math.max(t.q, t.e || 0))) * 1.08; return tipos.map(t => { const stt = sta(t.q, t.e, true); return `<div class="gi"><span class="gt"><span class="gn"><b><i class="tdot" style="background:${TIPO_COR[t.k]}"></i>${TIPO_NOME[t.k]}</b><small>esperado ${t.e != null ? fmtInt(t.e) : '—'}</small></span><span class="gv c-${stt}">${fmtInt(t.q)}<small>${t.e ? (t.q >= t.e ? '+' : '−') + pct(Math.abs(t.q / t.e - 1), 0) : ''}</small></span></span><span class="gtr"><i style="width:${t.q / esc_ * 100}%;background:${COR[stt]}"></i>${t.e != null ? `<em class="gref" style="left:${t.e / esc_ * 100}%"></em>` : ''}</span></div>`; }).join(''); })()}</div></div>
+      ${infoBtn('agvol', `<p><b>Esperado até agora</b> = ${esc(agBaseTxt())}, cada dia somado até o mesmo horário (a faixa em andamento entra proporcional aos minutos já passados).</p><p><b>Projeção do dia</b> = acionamentos até agora × (esperado do dia ÷ esperado até agora). Se o dia está 10% acima do normal neste horário, a projeção fecha 10% acima.</p><p>Mais acionamentos que o esperado é pior: até 10% acima é Em atenção; mais que isso, Crítico. Vale também para cada tipo.</p><p><b>Toque numa barra ou linha anterior</b> para ver a página como estava no fim daquele intervalo; "Voltar para agora" retorna ao horário atual.</p>`)}
     </div>`;
   }
   function agCardInd(c, k) {
@@ -1161,9 +1165,9 @@
       <table><thead><tr><th>Faixa</th><th>Hoje</th><th>Esperado</th><th>Indev.</th><th>Usab.</th><th>CG</th></tr></thead><tbody>
       ${linhas.map(x => {
         const e = medDe(x.ref, AGI.vol.f), hv = x.hj[0];
-        return `<tr style="cursor:default" class="${x.aberto ? 'sel' : ''}"><td>${S.ag.gran === 60 ? x.ini / 60 + 'h' : fmtHM(x.ini)}${x.aberto ? ' <small class="parc">agora</small>' : ''}</td><td>${cel(hv, e, true, true)}</td><td>${e != null ? fmtInt(e) : '—'}</td><td>${cel(AGI.indev.f(x.hj), medDe(x.ref, AGI.indev.f), true)}</td><td>${cel(AGI.usab.f(x.hj), medDe(x.ref, AGI.usab.f), false)}</td><td>${cel(AGI.cg.f(x.hj), medDe(x.ref, AGI.cg.f), true)}</td></tr>`;
+        return `<tr data-act="agcorte" data-m="${x.fim}" class="${x.ult ? 'sel' : ''}"><td>${S.ag.gran === 60 ? x.ini / 60 + 'h' : fmtHM(x.ini)}${x.ult ? ` <small class="parc">${c.corte.sel ? 'corte' : 'agora'}</small>` : ''}</td><td>${cel(hv, e, true, true)}</td><td>${e != null ? fmtInt(e) : '—'}</td><td>${cel(AGI.indev.f(x.hj), medDe(x.ref, AGI.indev.f), true)}</td><td>${cel(AGI.usab.f(x.hj), medDe(x.ref, AGI.usab.f), false)}</td><td>${cel(AGI.cg.f(x.hj), medDe(x.ref, AGI.cg.f), true)}</td></tr>`;
       }).join('')}
-      </tbody></table>${infoBtn('agtab', `<p>Cada linha é um intervalo de hoje, comparado com a ${esc(agBaseTxt())} no mesmo intervalo. A linha "agora" é a faixa em andamento: o esperado dela é proporcional aos minutos já passados.</p>`)}</div>`;
+      </tbody></table>${infoBtn('agtab', `<p>Cada linha é um intervalo de hoje, comparado com a ${esc(agBaseTxt())} no mesmo intervalo. A linha "agora" é a faixa em andamento: o esperado dela é proporcional aos minutos já passados.</p><p>Toque numa linha para ver a página como estava no fim daquele intervalo.</p>`)}</div>`;
   }
   function pgAgora() {
     if (!AG) {
@@ -1229,7 +1233,7 @@
   }
   $('#segPer').addEventListener('click', e => { const b = e.target.closest('[data-per]'); if (b && D) trocaPer(b.dataset.per); });
   $('#nav').addEventListener('click', e => { const b = e.target.closest('[data-pg]'); if (!b || !D) return; S.pg = b.dataset.pg; S.menu = null; render(true); window.scrollTo(0, 0); });
-  $('#bLimpar').addEventListener('click', () => { S.fil = { ...FIL0 }; S.wd = -1; S.menu = null; for (const k of ['DIA', 'SEMANA', 'MES']) S.idx[k] = lista(k).length - 1; render(true); toast('Filtros limpos: data mais recente'); });
+  $('#bLimpar').addEventListener('click', () => { S.fil = { ...FIL0 }; S.wd = -1; S.ag.corteSel = null; S.menu = null; for (const k of ['DIA', 'SEMANA', 'MES']) S.idx[k] = lista(k).length - 1; render(true); toast('Filtros limpos: data mais recente'); });
   $('#main').addEventListener('click', e => {
     e.stopPropagation();       // o clique já foi tratado aqui (o redesenho tira o alvo da página)
     const b = e.target.closest('[data-act]'); if (!b) { if (S.menu) { S.menu = null; render(); } return; }
@@ -1260,6 +1264,7 @@
       case 'agbase': S.ag.base = k; render(); break;
       case 'agmodo': S.ag.modo = k; render(); break;
       case 'aggran': S.ag.gran = +k; render(); break;
+      case 'agcorte': { const mm = +b.dataset.m; S.ag.corteSel = mm < 0 || !AG || mm >= agCorte().min ? null : mm; render(); if (S.ag.corteSel != null) toast(`Vendo até ${fmtHM(mm)}`); break; }
       case 'agrecarregar': AGerro = null; agCarregar(); render(); break;
     }
   });
