@@ -2,6 +2,16 @@
 
 Lista acumulada de todas as versões, da mais nova para a mais antiga.
 
+## 1.6.0 — Agora: Por fluxo
+**Agora**
+- Novo quadro **Por fluxo** com as abas **Defeito, Problema e Solução** e as medidas **Acionamentos, Resolutividade e % Indevido**; sempre começa em **Defeito + Acionamentos**. Cada item é comparado com o **próprio esperado no mesmo horário** (traço) e ganha a cor Normal / Em atenção / Crítico; em Acionamentos, acima do esperado é pior. Item que normalmente não aparece naquele horário vem marcado como **novo**.
+- Os 7 primeiros aparecem e o restante fica somado em **Outros** (com o esperado do grupo todo), que abre a lista completa. Não identificado sempre por último; com pouco volume (menos de 20), cinza.
+- Tocar num item abre a evolução dele (dias fechados); o filtro de CO, Rede, Produto e Tipo de OS vale no quadro.
+- Os dados do Agora agora vêm de um zip só: **SIMULACAO.zip** (com os arquivos SIMULACAO_1 e SIMULACAO_2, já com as colunas DEFEITO, PROBLEMA e SOLUCAO). Os TXT antigos saíram do repositório.
+
+**Correção**
+- O app guardava no celular uma cópia nova dos dados do Agora a cada atualização (a cada 3 min), o que ia enchendo a memória do aparelho. Agora esses arquivos não são guardados, e nenhum endereço com parâmetro gera cópia repetida.
+
 ## 1.5.0 — Agora vira a página principal e ganha "Por grupo"
 **Agora**
 - Agora é o **1º botão do menu** (à esquerda) e o app **sempre abre nele**. O botão voltar do celular leva para o Agora e, ali, pergunta se deseja sair.

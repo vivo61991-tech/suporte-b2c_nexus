@@ -2,7 +2,7 @@
    Dados: data.zip (data.txt do SELECT select_pwa_suporte_nexus_dia_mes.sql, separado por tabulação) */
 (function () {
   'use strict';
-  const APP_VERSION = '1.5.0';
+  const APP_VERSION = '1.6.0';
   window.SNexus = { versao: APP_VERSION };
   const $ = s => document.querySelector(s);
 
@@ -61,7 +61,7 @@
   function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2600); }
 
   // ---------------- Leitura do data.zip ----------------
-  async function unzip(buf) {
+  async function unzip(buf, quer) {   // quer: regex do nome do arquivo desejado (padrão: data.txt ou o 1º .txt)
     const dv = new DataView(buf), u8 = new Uint8Array(buf);
     let eo = -1;
     for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 65558); i--) if (dv.getUint32(i, true) === 0x06054b50) { eo = i; break; }
@@ -74,10 +74,10 @@
       const e = { met: dv.getUint16(p + 10, true), cs: dv.getUint32(p + 20, true), us: dv.getUint32(p + 24, true), lh: dv.getUint32(p + 42, true) };
       const nl = dv.getUint16(p + 28, true), el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true);
       e.nome = td.decode(u8.subarray(p + 46, p + 46 + nl));
-      if (/\.(txt|tsv|csv)$/i.test(e.nome) && !/(^|\/)__MACOSX\//.test(e.nome) && (!ent || /(^|\/)data\.txt$/i.test(e.nome))) ent = e;
+      if (/\.(txt|tsv|csv)$/i.test(e.nome) && !/(^|\/)__MACOSX\//.test(e.nome) && (quer ? quer.test(e.nome) && !ent : (!ent || /(^|\/)data\.txt$/i.test(e.nome)))) ent = e;
       p += 46 + nl + el + cl;
     }
-    if (!ent) throw new Error('não há um arquivo .txt dentro do zip');
+    if (!ent) throw new Error(quer ? 'o zip não tem o arquivo ' + quer.source : 'não há um arquivo .txt dentro do zip');
     if (ent.cs === 0xFFFFFFFF) throw new Error('zip grande demais (formato zip64)');
     const ini = ent.lh + 30 + dv.getUint16(ent.lh + 26, true) + dv.getUint16(ent.lh + 28, true);
     const dados = u8.slice(ini, ini + ent.cs);
@@ -926,11 +926,15 @@
   // do SELECT sql_agora/select_nexus_faixas_15min.sql, em faixas de 15 min.
   // Se o dia do arquivo não é hoje, é SIMULAÇÃO: o corte é o horário do relógio.
   // =====================================================================
-  const AG_ARQ = 'SIMULACAO_1_agora_sexta_11-12.txt';
-  const REF_ARQ = 'SIMULACAO_2_referencia_antes_de_11-12.txt';
+  // os dois arquivos vêm no mesmo zip (a referência passa de 25 MB em texto)
+  const AG_ZIP = 'SIMULACAO.zip';
+  const AG_ARQ = 'SIMULACAO_1 (agora)', REF_ARQ = 'SIMULACAO_2 (referência)';
+  const AG_QUER = /(^|\/)SIMULACAO_1[^/]*\.txt$/i, REF_QUER = /(^|\/)SIMULACAO_2[^/]*\.txt$/i;
   const AG_MED = ['QTD_ATENDIMENTOS', 'DEVIDO', 'INDEVIDO', 'IMPRODUTIVO', 'INDEFINIDO', 'ELEGIVEIS', 'USOU_ANTES', 'CG', 'RECHAMADAS'];
   const NM = AG_MED.length, NF = 96;                     // 9 quantidades · 96 faixas de 15 min
-  const AG_DIM = ['CO', 'REDE', 'PRODUTO', 'TIPO_OS'];
+  const AG_DIM = ['CO', 'REDE', 'PRODUTO', 'TIPO_OS'];          // filtros do app (posições 0 a 3)
+  const AG_FX = ['DEFEITO', 'PROBLEMA', 'SOLUCAO'];             // fluxo (posições 4 a 6)
+  const AG_DIMS = [...AG_DIM, ...AG_FX];
   const AG_SEM = 8, AG_CORR = 28;                        // últimas 8 vezes do mesmo dia da semana · últimos 28 dias
   let AG = null, AGcarga = null, AGerro = null, agTimer = null;
   S.ag = { base: 'sem', modo: 'faixa', gran: 60, corteSel: null };   // corteSel: horário escolhido ao tocar numa barra/linha anterior
@@ -954,9 +958,9 @@
     if (texto.charCodeAt(0) === 0xFEFF) texto = texto.slice(1);
     const lin = texto.split('\n'), cab = lin[0].replace(/\r$/, '').split('\t').map(s => s.trim().toUpperCase()), ix = {};
     cab.forEach((c, i) => { ix[c] = i; });
-    const falta = ['DIA', 'FAIXA', ...AG_DIM, ...AG_MED].filter(c => !(c in ix));
+    const falta = ['DIA', 'FAIXA', ...AG_DIMS, ...AG_MED].filter(c => !(c in ix));
     if (falta.length) throw new Error(`${nome}: faltam colunas ${falta.join(', ')}`);
-    const dias = [], dmap = new Map(), F = [], Dd = [], dims = AG_DIM.map(() => []), M = [];
+    const dias = [], dmap = new Map(), F = [], Dd = [], dims = AG_DIMS.map(() => []), M = [];
     let corte = '';
     for (let i = 1; i < lin.length; i++) {
       const l = lin[i].replace(/\r$/, ''); if (!l.trim()) continue;
@@ -966,7 +970,7 @@
       if (fi < 0 || fi >= NF) throw new Error(`${nome}, linha ${i + 1}: faixa fora do dia`);
       let d = dmap.get(dia); if (d === undefined) { d = dias.length; dmap.set(dia, d); dias.push(dia); }
       F.push(fi); Dd.push(d);
-      AG_DIM.forEach((c, k) => dims[k].push(agValor(c, f[ix[c]], uni)));
+      AG_DIMS.forEach((c, k) => dims[k].push(agValor(c, f[ix[c]], uni)));
       for (const c of AG_MED) { const v = Number((f[ix[c]] || '0').trim()); if (!Number.isFinite(v) || v < 0) throw new Error(`${nome}, linha ${i + 1}: ${c} inválido`); M.push(v); }
       if ('CORTE' in ix && f[ix.CORTE] && f[ix.CORTE] > corte) corte = f[ix.CORTE].trim();
     }
@@ -977,8 +981,11 @@
     AGerro = null;
     AGcarga = (async () => {
       try {
-        const [ta, tr] = await Promise.all([lerArquivo(AG_ARQ), lerArquivo(REF_ARQ)]);
-        const uni = {}; AG_DIM.forEach(c => { uni[c] = new Map(); });
+        const res = await fetch(AG_ZIP + '?t=' + Date.now(), { cache: 'no-store' });
+        if (!res.ok) throw new Error(`${AG_ZIP}: HTTP ${res.status}`);
+        const buf = await res.arrayBuffer();
+        const ta = (await unzip(buf, AG_QUER)).texto, tr = (await unzip(buf, REF_QUER)).texto;
+        const uni = {}; AG_DIMS.forEach(c => { uni[c] = new Map(); });
         const a = agLer(ta, AG_ARQ, uni), r = agLer(tr, REF_ARQ, uni);
         if (!a.dias.length) throw new Error(`${AG_ARQ} não tem linhas (o dia ainda não começou?)`);
         const dia = [...a.dias].sort().pop();
@@ -1204,6 +1211,59 @@
       ${infoBtn('aggrupos', `<p>Cada grupo até ${fmtHM(c.corte.min)} comparado com o <b>próprio esperado</b> no mesmo horário (${esc(agBaseTxt())}). A cor segue a regra do app: até 10% pior que o esperado é Em atenção; mais que isso, Crítico. Em Acionamentos, mais que o esperado é pior.</p><p>${g.met === 'vol' ? '' : `Grupos com menos de ${POUCO} acionamentos ficam cinza. `}Toque num grupo para filtrar o app inteiro por ele.</p>`)}
     </div>`;
   }
+  // ---- Por fluxo (Agora): Defeito / Problema / Solução até o corte × o esperado de cada um no mesmo horário ----
+  S.agF = { tab: 'DEFEITO', met: 'vol', outros: false };
+  function agFluxo(c) {
+    const g = S.agF, k = AG_DIMS.indexOf(g.tab), I = g.met === 'vol' ? AGI.vol : AGI[g.met], nd = c.ds.length;
+    const hj = agPorValor(AG.a, k, [c.dA], c.hojeCorte), rf = agPorValor(AG.r, k, c.ds, c.corte);
+    const nomeDe = key => key === norm(NI) ? NI : (AG.uni[g.tab].get(key) || key);
+    const conta = (h, r) => {                       // r: vetor de nd dias × NM
+      const refs = r ? Array.from({ length: nd }, (_, i) => r.subarray(i * NM, (i + 1) * NM)) : [];
+      return { n: h[0], v: I.f(h), med: refs.length ? medDe(refs, I.f) : null };
+    };
+    const itens = [...new Set([...hj.keys(), ...rf.keys()])].map(key => {
+      const h = hj.get(key) || new Float64Array(NM), r = rf.get(key);
+      return { key, nome: nomeDe(key), h, r, ...conta(h, r) };
+    }).filter(x => x.n > 0 || (x.med || 0) >= 1);    // some o que não aconteceu hoje e quase nunca acontece neste horário
+    const pouco = x => g.met === 'vol' ? x.n < POUCO && (x.med || 0) < POUCO : x.n < POUCO;
+    itens.sort((a, b) => {
+      const ni = ehNI(a.nome) - ehNI(b.nome); if (ni) return ni;
+      if (g.met === 'vol') return b.n - a.n || (b.med || 0) - (a.med || 0);
+      const ra = !pouco(a), rb = !pouco(b); if (ra !== rb) return ra ? -1 : 1;
+      if (a.v == null || b.v == null) return a.v == null ? (b.v == null ? b.n - a.n : 1) : -1;
+      return (b.v - a.v) || b.n - a.n;
+    });
+    const top = itens.slice(0, FXTOP), resto = itens.slice(FXTOP);
+    let out = null;
+    if (resto.length) {                              // Outros: soma do resto, hoje e em cada dia de referência
+      const h = new Float64Array(NM), r = new Float64Array(nd * NM);
+      for (const x of resto) { for (let q = 0; q < NM; q++) h[q] += x.h[q]; if (x.r) for (let q = 0; q < r.length; q++) r[q] += x.r[q]; }
+      out = { nome: 'Outros', h, r, ...conta(h, r) };
+    }
+    const vis = top.concat(out ? [out] : [], out && g.outros ? resto : []);
+    const escala = Math.max(...vis.map(x => Math.max(x.v || 0, x.med || 0)), g.met === 'vol' ? 1 : 0.01) * 1.08;
+    const linha = (x, attrs, nome, extra = '') => {
+      const st = pouco(x) ? 'na' : sta(x.v, x.med, I.maior);
+      const val = x.v == null ? '—' : g.met === 'vol' ? fmtInt(x.n) : pct(x.v), esp = x.med == null ? '—' : g.met === 'vol' ? fmtInt(x.med) : pct(x.med);
+      const dif = x.med == null || x.v == null ? '' : g.met === 'vol' ? (x.med >= 1 ? `${x.v >= x.med ? '+' : '−'}${pct(Math.abs(x.v / x.med - 1), 0)}` : 'novo') : `${x.v >= x.med ? '▲' : '▼'} ${pp(x.v - x.med)}`;
+      return `<${attrs ? `button class="gi${extra}" ${attrs}` : `div class="gi${extra}"`}><span class="gt"><span class="gn"><b>${nome}</b><small>esperado ${esp}${g.met !== 'vol' ? ` · ${fmtInt(x.n)} acion.` : ''}</small></span><span class="gv c-${st}">${val}<small>${dif}</small></span></span>
+        <span class="gtr"><i style="width:${(x.v || 0) / escala * 100}%;background:${COR[st]}"></i>${x.med != null ? `<em class="gref" style="left:${x.med / escala * 100}%"></em>` : ''}</span></${attrs ? 'button' : 'div'}>`;
+    };
+    const abre = x => { const i = D && D.V[g.tab] ? D.V[g.tab].findIndex(v => norm(v) === x.key) : -1; return i >= 0 ? `data-act="fluxo" data-n="x:${g.tab}:${i}"` : ''; };
+    let h = top.map(x => linha(x, abre(x), esc(x.nome))).join('');
+    if (out) {
+      h += linha(out, `data-act="agfxoutros" aria-expanded="${g.outros}"`, `<span class="oc">${IC.tg}</span>Outros <span class="oq">(${resto.length})</span>`, ' outros' + (g.outros ? ' aberto' : ''));
+      if (g.outros) h += resto.map(x => linha(x, abre(x), esc(x.nome), ' sub')).join('') + `<button class="chip recolhe" data-act="agfxoutros">Recolher os outros</button>`;
+    }
+    return `<div class="card" id="cAgFluxo">
+      <div class="ch"><h2>Por fluxo <small>· até ${fmtHM(c.corte.min)}</small></h2></div>
+      <div class="seg abas">${FXTAB.map(([kk, n]) => `<button data-act="agfxtab" data-k="${kk}" class="${g.tab === kk ? 'on' : ''}">${n}</button>`).join('')}</div>
+      <div class="met"><div class="seg mini">${GMET.map(([kk, n]) => `<button data-act="agfxmet" data-k="${kk}" class="${g.met === kk ? 'on' : ''}">${n}</button>`).join('')}</div></div>
+      <div class="gl">${h || '<div class="vazio2">Sem acionamentos até este horário.</div>'}</div>
+      <div class="gleg"><i></i>traço = esperado de cada item neste horário (${esc(agBaseTxt())})</div>
+      ${infoBtn('agfluxo', `<p>Cada ${FXNOME[g.tab].toLowerCase()} até ${fmtHM(c.corte.min)} comparado com o <b>próprio esperado</b> no mesmo horário (${esc(agBaseTxt())}). A cor segue a regra do app: até 10% pior que o esperado é Em atenção; mais que isso, Crítico. Em Acionamentos, mais que o esperado é pior; <b>novo</b> = item que normalmente não aparece neste horário.</p><p>Aparecem os ${FXTOP} primeiros${g.met === 'vol' ? ' em volume' : g.met === 'indev' ? ' com maior % indevido' : ' com maior resolutividade'}; o restante fica somado em <b>Outros</b>, que abre a lista completa. Itens com menos de ${POUCO} acionamentos${g.met === 'vol' ? ' (hoje e no esperado)' : ''} ficam cinza. O filtro de CO, Rede, Produto e Tipo de OS vale aqui também. Toque num item para ver a evolução dele nos dias fechados.</p>`)}
+    </div>`;
+  }
   function agTabela(c) {
     const acum = false, linhas = c.bins.filter(x => !x.futuro).reverse();
     const cel = (v, med, maior, n) => v == null ? '—' : `<span class="pill ${sta(v, med, maior)}">${n ? fmtInt(v) : pct(v)}</span>`;
@@ -1223,7 +1283,7 @@
     }
     const c = agContas();
     if (!c.nDias) return agControles() + '<div class="card vazio">Sem dias de referência para comparar.</div>';
-    return agControles() + agFaixa(c) + agCardVol(c) + agCardInd(c, 'indev') + agCardInd(c, 'resol') + agCardInd(c, 'usab') + agCardInd(c, 'cg') + agGrupos(c) + agTabela(c);
+    return agControles() + agFaixa(c) + agCardVol(c) + agCardInd(c, 'indev') + agCardInd(c, 'resol') + agCardInd(c, 'usab') + agCardInd(c, 'cg') + agGrupos(c) + agFluxo(c) + agTabela(c);
   }
   // leva a rolagem dos gráficos largos (15 e 30 min) até o agora
   function agRolar() {
@@ -1310,6 +1370,9 @@
       case 'agbase': S.ag.base = k; render(); break;
       case 'aggtab': S.agG.tab = k; render(); break;
       case 'aggmet': S.agG.met = k; render(); break;
+      case 'agfxtab': S.agF.tab = k; S.agF.outros = false; render(); break;
+      case 'agfxmet': S.agF.met = k; S.agF.outros = false; render(); break;
+      case 'agfxoutros': S.agF.outros = !S.agF.outros; render(); break;
       case 'agmodo': S.ag.modo = k; render(); break;
       case 'aggran': S.ag.gran = +k; render(); break;
       case 'agcorte': { const mm = +b.dataset.m; S.ag.corteSel = mm < 0 || !AG || mm >= agCorte().min ? null : mm; render(); if (S.ag.corteSel != null) toast(`Vendo até ${fmtHM(mm)}`); break; }
