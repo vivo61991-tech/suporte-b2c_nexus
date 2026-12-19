@@ -2,7 +2,7 @@
    Dados: data.zip (data.txt do SELECT select_pwa_suporte_nexus_dia_mes.sql, separado por tabulação) */
 (function () {
   'use strict';
-  const APP_VERSION = '1.7.0';
+  const APP_VERSION = '1.7.1';
   window.SNexus = { versao: APP_VERSION };
   const $ = s => document.querySelector(s);
 
@@ -1337,7 +1337,8 @@
     document.querySelectorAll('#segPer button').forEach(b => b.classList.toggle('on', b.dataset.per === S.per));
     document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.pg === S.pg));
     const L = lista(S.per);
-    $('#bLimpar').disabled = semFiltro(S.fil) && S.wd < 0 && S.idx[S.per] === L.length - 1;
+    // o botão de limpar também vale para o Agora: horário escolhido e cápsulas de status (Por grupo / Por fluxo)
+    $('#bLimpar').disabled = semFiltro(S.fil) && S.wd < 0 && S.idx[S.per] === L.length - 1 && S.ag.corteSel == null && !S.agG.st && !S.agF.st;
     const m = $('#main');
     const html = (S.pg === 'agora' ? pgAgora() : S.pg === 'magic' ? pgMagic() : S.pg === 'fluxos' ? pgFluxos() : pgPainel()) + `<div class="footer">Suporte B2C Nexus v${APP_VERSION} · dados até ${fmtData(D.ref)}</div>`;
     m.classList.toggle('anima', !!anima || primeira); primeira = false;
@@ -1367,7 +1368,11 @@
   }
   $('#segPer').addEventListener('click', e => { const b = e.target.closest('[data-per]'); if (b && D) trocaPer(b.dataset.per); });
   $('#nav').addEventListener('click', e => { const b = e.target.closest('[data-pg]'); if (!b || !D) return; S.pg = b.dataset.pg; S.menu = null; render(true); window.scrollTo(0, 0); });
-  $('#bLimpar').addEventListener('click', () => { S.fil = { ...FIL0 }; S.wd = -1; S.ag.corteSel = null; S.menu = null; for (const k of ['DIA', 'SEMANA', 'MES']) S.idx[k] = lista(k).length - 1; render(true); toast('Filtros limpos: data mais recente'); });
+  $('#bLimpar').addEventListener('click', () => {
+    S.fil = { ...FIL0 }; S.wd = -1; S.ag.corteSel = null; S.agG.st = ''; S.agF.st = ''; S.agF.outros = false; S.menu = null;
+    for (const k of ['DIA', 'SEMANA', 'MES']) S.idx[k] = lista(k).length - 1;
+    render(true); toast(S.pg === 'agora' ? 'Filtros limpos: horário atual' : 'Filtros limpos: data mais recente');
+  });
   $('#main').addEventListener('click', e => {
     e.stopPropagation();       // o clique já foi tratado aqui (o redesenho tira o alvo da página)
     const b = e.target.closest('[data-act]'); if (!b) { if (S.menu) { S.menu = null; render(); } return; }

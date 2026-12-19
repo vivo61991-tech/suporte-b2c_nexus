@@ -2,6 +2,9 @@
 
 Lista acumulada de todas as versões, da mais nova para a mais antiga.
 
+## 1.7.1 — Botão de limpar filtros também no Agora
+- O botão de limpar (no topo) agora também vale para o **horário escolhido** e para as **cápsulas de status** do Por grupo e do Por fluxo. Ele acende quando qualquer um deles está ativo e, ao tocar, volta tudo: horário atual, "Todos" nos dois quadros, Outros fechado e sem filtro de CO/Rede/Produto/Tipo de OS (e, no Painel, a data mais recente, como antes).
+
 ## 1.7.0 — Agora: filtro por status e horário escolhido nos dois sentidos
 **Por grupo e Por fluxo**
 - Cápsulas **Todos · Normal · Em atenção · Crítico**, com a quantidade de cada status. Tocar numa mostra só os itens daquele status (no Por fluxo, todos eles, sem agrupar em Outros); tocar de novo ou em Todos volta para a lista completa.
